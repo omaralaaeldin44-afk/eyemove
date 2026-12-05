@@ -1,0 +1,233 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 97%;
+    --foreground: 195 32% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 195 32% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 195 32% 11%;
+    --primary: 173 62% 24%;
+    --primary-foreground: 40 40% 98%;
+    --secondary: 172 24% 93%;
+    --secondary-foreground: 173 55% 18%;
+    --muted: 40 22% 94%;
+    --muted-foreground: 195 12% 42%;
+    --accent: 172 42% 90%;
+    --accent-foreground: 173 60% 18%;
+    --destructive: 6 70% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 16% 88%;
+    --input: 40 16% 88%;
+    --ring: 172 55% 40%;
+    --chart-1: 173 62% 32%;
+    --chart-2: 42 80% 58%;
+    --chart-3: 200 45% 45%;
+    --chart-4: 12 70% 60%;
+    --chart-5: 280 40% 60%;
+    --brand: 168 78% 66%;
+    --brand-foreground: 174 65% 12%;
+    --sand: 40 38% 95%;
+    --radius: 1.1rem;
+    --font-heading: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 195 32% 11%;
+    --sidebar-primary: 173 62% 24%;
+    --sidebar-primary-foreground: 40 40% 98%;
+    --sidebar-accent: 172 42% 94%;
+    --sidebar-accent-foreground: 173 60% 18%;
+    --sidebar-border: 40 16% 88%;
+    --sidebar-ring: 172 55% 40%;
+  }
+
+  .dark {
+    --background: 195 30% 8%;
+    --foreground: 40 30% 96%;
+    --card: 195 26% 11%;
+    --card-foreground: 40 30% 96%;
+    --popover: 195 26% 11%;
+    --popover-foreground: 40 30% 96%;
+    --primary: 172 55% 45%;
+    --primary-foreground: 195 40% 8%;
+    --secondary: 195 20% 17%;
+    --secondary-foreground: 40 30% 96%;
+    --muted: 195 20% 17%;
+    --muted-foreground: 40 12% 68%;
+    --accent: 195 22% 20%;
+    --accent-foreground: 40 30% 96%;
+    --destructive: 6 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 195 18% 20%;
+    --input: 195 18% 20%;
+    --ring: 172 55% 45%;
+    --brand: 168 70% 56%;
+    --brand-foreground: 174 65% 10%;
+    --sand: 195 22% 15%;
+    --sidebar-background: 195 26% 10%;
+    --sidebar-foreground: 40 30% 96%;
+    --sidebar-primary: 172 55% 45%;
+    --sidebar-primary-foreground: 195 40% 8%;
+    --sidebar-accent: 195 22% 18%;
+    --sidebar-accent-foreground: 40 30% 96%;
+    --sidebar-border: 195 18% 20%;
+    --sidebar-ring: 172 55% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 100% -10%, hsl(172 45% 90% / 0.55), transparent 60%),
+      radial-gradient(50rem 35rem at -10% 110%, hsl(42 70% 90% / 0.5), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-heading tracking-tight;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .eye-target {
+    outline: 3px solid hsl(var(--primary));
+    outline-offset: 5px;
+    transition: outline-color 120ms ease;
+  }
+  .tile-surface {
+    @apply rounded-[1.35rem] border border-border/70 bg-card shadow-[0_1px_2px_rgba(16,42,42,0.04),0_12px_28px_-18px_rgba(16,42,42,0.25)];
+  }
+}
+
+/* ── دعم التطبيق داخل WebView (iOS / Android) ───────────────────────────── */
+
+/* ألوان الوضع الداكن من إعداد الجهاز، مع احترام التبديل اليدوي إلى الفاتح */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: 195 30% 8%;
+    --foreground: 40 30% 96%;
+    --card: 195 26% 11%;
+    --card-foreground: 40 30% 96%;
+    --popover: 195 26% 11%;
+    --popover-foreground: 40 30% 96%;
+    --primary: 172 55% 45%;
+    --primary-foreground: 195 40% 8%;
+    --secondary: 195 20% 17%;
+    --secondary-foreground: 40 30% 96%;
+    --muted: 195 20% 17%;
+    --muted-foreground: 40 12% 68%;
+    --accent: 195 22% 20%;
+    --accent-foreground: 40 30% 96%;
+    --destructive: 6 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 195 18% 20%;
+    --input: 195 18% 20%;
+    --ring: 172 55% 45%;
+    --brand: 168 70% 56%;
+    --brand-foreground: 174 65% 10%;
+    --sand: 195 22% 15%;
+    --sidebar-background: 195 26% 10%;
+    --sidebar-foreground: 40 30% 96%;
+    --sidebar-primary: 172 55% 45%;
+    --sidebar-primary-foreground: 195 40% 8%;
+    --sidebar-accent: 195 22% 18%;
+    --sidebar-accent-foreground: 40 30% 96%;
+    --sidebar-border: 195 18% 20%;
+    --sidebar-ring: 172 55% 45%;
+  }
+
+  :root:not(.light) body,
+  .dark body {
+    background-image:
+      radial-gradient(60rem 40rem at 100% -10%, hsl(172 45% 22% / 0.5), transparent 60%),
+      radial-gradient(50rem 35rem at -10% 110%, hsl(42 35% 20% / 0.45), transparent 60%);
+  }
+}
+
+@layer base {
+  /* لا ارتداد للصفحة داخل التطبيق — يمنع سحب الصفحة للتحديث في WebView */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  html {
+    -webkit-touch-callout: none;
+  }
+
+  /* لا تحديد نص ولا قائمة ضغط مطوّل على العناصر التفاعلية */
+  button,
+  a,
+  nav,
+  [role="button"],
+  [role="tab"],
+  .tile-surface {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* النصوص والجمل والرسائل تبقى قابلة للتحديد */
+  p,
+  article,
+  .prose,
+  h1,
+  h2,
+  h3,
+  h4,
+  li,
+  blockquote,
+  textarea,
+  input,
+  [data-selectable] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* شاشات اللمس: أهداف لمس أكبر وخطوط تسميات أوضح */
+@media (pointer: coarse) {
+  [role="slider"] {
+    height: 1.5rem;
+    width: 1.5rem;
+  }
+
+  .text-\[0\.62rem\],
+  .text-\[0\.66rem\],
+  .text-\[0\.7rem\],
+  .text-\[0\.72rem\] {
+    font-size: 0.8125rem;
+  }
+}

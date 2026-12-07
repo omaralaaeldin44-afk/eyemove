@@ -1,4 +1,4 @@
-export const USER_RECORD_TYPES = new Set(["AppShortcut", "Contact", "EmergencyAlert", "Phrase", "Profile"]);
+export const USER_RECORD_TYPES = new Set(["AppShortcut", "Contact", "EmergencyAlert", "Phrase", "Profile", "TrainingProgress"]);
 
 export function isUserRecordType(entity) {
   return USER_RECORD_TYPES.has(entity);

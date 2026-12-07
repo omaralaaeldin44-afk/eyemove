@@ -7,7 +7,7 @@ import { useOwned } from "@/lib/useOwned";
 import { speak } from "@/lib/speak";
 
 export const Route = createFileRoute("/_authed/emergency")({
-  head: () => ({ meta: [{ title: "EyeMove — الطوارئ" }] }),
+  head: () => ({ meta: [{ title: "EVEMOVE — الطوارئ" }] }),
   component: EmergencyPage,
 });
 

@@ -22,9 +22,10 @@ import { PHRASE_SEED } from "@/lib/defaults";
 import { useOwned } from "@/lib/useOwned";
 import { useProfile } from "@/lib/useProfile";
 import { speak } from "@/lib/speak";
+import { useEyeControl } from "@/components/eye/EyeControlContext";
 
 export const Route = createFileRoute("/_authed/app")({
-  head: () => ({ meta: [{ title: "EyeMove — الرئيسية" }] }),
+  head: () => ({ meta: [{ title: "EVEMOVE — الرئيسية" }] }),
   component: HomePage,
 });
 
@@ -46,6 +47,7 @@ function greeting() {
 
 function HomePage() {
   const { user } = useAuth();
+  const eye = useEyeControl();
   const { profile } = useProfile();
   const { items } = useOwned("Phrase", { seed: PHRASE_SEED });
   const firstName = (user?.full_name || "").split(" ")[0];
@@ -71,12 +73,12 @@ function HomePage() {
           className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 py-2 text-xs font-medium text-muted-foreground"
         >
           <ScanFace className="h-4 w-4" aria-hidden="true" />
-          {profile?.calibrated ? "معاير" : "غير معاير بعد"}
+          {eye.calibrated ? "معاير" : "غير معاير بعد"}
         </Link>
       </header>
 
       <FadeIn>
-        <section className="relative overflow-hidden rounded-[1.75rem] bg-[#0c2b2b] p-6 text-[#f4fbf9] shadow-[0_30px_60px_-40px_rgba(6,40,40,0.9)] sm:p-8">
+        <section className="cinematic-dashboard-hero relative overflow-hidden rounded-[1.75rem] p-6 text-[#f4fbf9] shadow-[0_30px_60px_-40px_rgba(6,40,40,0.9)] sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -end-16 -top-20 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(94,234,212,0.35),transparent_65%)]"
@@ -95,11 +97,11 @@ function HomePage() {
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
-              to="/control"
-              search={{ start: 1 }}
+              to={eye.calibrated ? "/control" : "/calibration"}
+              search={eye.calibrated ? { start: 1 } : undefined}
               className="inline-flex items-center gap-2 rounded-full bg-[#5eead4] px-6 py-3.5 text-[0.95rem] font-semibold text-[#062a2a] transition-transform active:scale-[0.98]"
             >
-              ابدأ جلسة التحكم
+              {eye.calibrated ? "ابدأ جلسة التحكم" : "ابدأ بمعايرة التحكم"}
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link

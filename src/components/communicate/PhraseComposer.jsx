@@ -1,29 +1,6 @@
 import { useState } from "react";
 import { Heart, Volume2 } from "lucide-react";
-
-const COMBINATIONS = {
-  أريد: [
-    { action: "أن أشرب", endings: ["الماء", "العصير", "الحليب"] },
-    { action: "أن أذهب إلى", endings: ["الحمام", "الحديقة", "السرير"] },
-    { action: "أن آكل", endings: ["وجبة", "الخبز", "الفاكهة"] },
-    { action: "أن أتصل بـ", endings: ["أمي", "أبي", "أسرتي"] },
-    { action: "أن أرتاح", endings: ["قليلًا", "الآن", "بعد قليل"] },
-  ],
-  أحتاج: [
-    { action: "إلى", endings: ["مساعدة", "طبيب", "دواء", "ماء"] },
-    { action: "أن أشرب", endings: ["ماء", "الماء الآن", "العصير"] },
-    { action: "أن أذهب إلى", endings: ["الحمام", "الطبيب", "السرير"] },
-    { action: "إلى شخص", endings: ["يبقى بجانبي", "يساعدني", "يتصل بأسرتي"] },
-  ],
-  أشعر: [
-    { action: "بألم في", endings: ["رأسي", "بطني", "ظهري", "صدري"] },
-    { action: "بالبرد", endings: ["الآن", "اليوم", "منذ الصباح"] },
-    { action: "بالحر", endings: ["الآن", "اليوم", "منذ الصباح"] },
-    { action: "بالتعب", endings: ["الآن", "اليوم", "منذ الصباح"] },
-    { action: "بالقلق", endings: ["الآن", "اليوم", "منذ الصباح"] },
-    { action: "بالعطش", endings: ["الآن", "اليوم", "منذ الصباح"] },
-  ],
-};
+import { COMBINATIONS, composeSentence } from "@/lib/phrase-combinations";
 
 const STARTERS = Object.keys(COMBINATIONS);
 const CHIP_CLASS = "min-h-12 rounded-2xl border px-4 py-3 text-start text-sm font-medium transition-colors";
@@ -57,7 +34,7 @@ export function PhraseComposer({ onSpeak, onSave }) {
   const currentAction = actions.find((option) => option.action === action) || actions[0];
   const endings = currentAction.endings;
   const selectedEnding = endings.includes(ending) ? ending : endings[0];
-  const text = `${starter} ${currentAction.action} ${selectedEnding}.`;
+  const text = composeSentence(starter, currentAction.action, selectedEnding);
 
   const selectStarter = (nextStarter) => {
     const firstAction = COMBINATIONS[nextStarter][0];

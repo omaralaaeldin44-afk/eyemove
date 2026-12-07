@@ -10,7 +10,9 @@ export const Route = createFileRoute("/api/auth/logout")({
           const token = parseCookies(request.headers.get("cookie"))[SESSION_COOKIE];
           if (token) await db.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
         }
-        return Response.json({ success: true }, { headers: { "Set-Cookie": clearSessionCookie() } });
+        return Response.json({ success: true }, {
+          headers: { "Set-Cookie": clearSessionCookie(new URL(request.url).protocol === "https:") },
+        });
       },
     },
   },

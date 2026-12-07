@@ -6,7 +6,7 @@ const NAV = [
   { hash: "top", label: "الرئيسية" },
   { hash: "how", label: "كيف يعمل" },
   { hash: "control", label: "التحكم" },
-  { hash: "try", label: "تجربة EyeMove" },
+  { hash: "try", label: "تجربة EVEMOVE" },
   { hash: "help", label: "المساعدة" },
   { hash: "about", label: "حول المشروع" },
 ];
@@ -15,14 +15,14 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <header className="cinematic-site-header sticky top-0 z-40 border-b border-border/60 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className="mx-auto flex h-[4.6rem] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link to="/" hash="top" className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+          <span className="cinematic-logo-mark grid h-11 w-11 place-items-center rounded-2xl text-primary-foreground shadow-sm">
             <Eye className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="leading-none">
-            <span className="block font-heading text-lg font-semibold">EyeMove</span>
+            <span className="block font-heading text-lg font-semibold">EVEMOVE</span>
             <span className="mt-1 block text-[0.7rem] text-muted-foreground">هاتفك بدون لمس</span>
           </span>
         </Link>

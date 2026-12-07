@@ -47,7 +47,7 @@ export function StatsSection() {
     <section className="border-y border-border/60 bg-sand/70 py-14 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <Reveal className="text-center">
-          <h2 className="text-[1.35rem] font-semibold sm:text-[1.6rem]">ما الذي يقدّمه EyeMove؟</h2>
+          <h2 className="text-[1.35rem] font-semibold sm:text-[1.6rem]">ما الذي يقدّمه EVEMOVE؟</h2>
           <p className="mt-2 text-[0.92rem] text-muted-foreground">
             أرقام تعكس ما يحتويه التطبيق فعليًا، وليست نتائج دراسات أو نسبًا إعلانية.
           </p>

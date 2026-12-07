@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, Eye, MousePointerClick, Play } from "lucide-react";
 import { Image } from "@/components/ui/image";
+import { PWAInstallCard } from "@/components/PWAInstallCard";
 import { Reveal } from "./Reveal";
 import { IMAGES } from "./images";
 
@@ -85,7 +86,7 @@ export function Hero() {
                 hash="try"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-[1rem] font-semibold text-primary-foreground shadow-[0_18px_35px_-20px_hsl(var(--primary))] transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
               >
-                جرّب EyeMove
+                جرّب EVEMOVE
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </Link>
               <Link
@@ -96,6 +97,12 @@ export function Hero() {
                 <Play className="h-4 w-4" aria-hidden="true" />
                 كيف يعمل؟
               </Link>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.21}>
+            <div className="mt-5 max-w-md">
+              <PWAInstallCard />
             </div>
           </Reveal>
 
@@ -123,7 +130,7 @@ export function Hero() {
             to="/features/$slug"
             params={{ slug: "eye-control" }}
             aria-label="تفاصيل التحكم بالعين"
-            className="group relative block overflow-hidden rounded-[2rem] border border-border/70 bg-card shadow-[0_45px_90px_-55px_rgba(10,45,45,0.65)] transition-transform active:scale-[0.99]"
+            className="cinematic-hero-card group relative block overflow-hidden rounded-[2rem] border border-border/70 bg-card shadow-[0_45px_90px_-55px_rgba(10,45,45,0.65)] transition-transform active:scale-[0.99]"
           >
             <Image
               src={IMAGES.hero}

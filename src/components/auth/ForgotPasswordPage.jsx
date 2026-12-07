@@ -1,8 +1,7 @@
 import { ArrowLeft, Mail } from "lucide-react";
 import { useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { AuthLayout } from "@/components/auth/AuthLayout";
-import { AuthLink, SubmitButton } from "@/components/auth/parts";
+import { AuthError, AuthLink, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeReturnTo } from "@/lib/authReturnTo";
@@ -14,17 +13,25 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
+    setError("");
     try {
-      await base44.auth.resetPasswordRequest(email);
-    } catch {
-      // Same outcome either way.
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "تعذّر إرسال رابط الاستعادة.");
+      setSent(true);
+    } catch (err) {
+      setError(err.message || "تعذّر إرسال رابط الاستعادة.");
     } finally {
       setBusy(false);
-      setSent(true);
     }
   }
 
@@ -34,6 +41,7 @@ export function ForgotPasswordPage() {
         <p className="text-center text-sm text-foreground">If an account exists with that email, you'll receive a password reset link shortly.</p>
       ) : (
         <form onSubmit={submit} className="space-y-4">
+          <AuthError>{error}</AuthError>
           <div className="space-y-2">
             <Label htmlFor="forgot-email">Email address</Label>
             <div className="relative">

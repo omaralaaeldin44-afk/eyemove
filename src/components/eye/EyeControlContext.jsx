@@ -10,7 +10,23 @@ export function useEyeControl() {
   return useContext(EyeControlContext) ?? { active: false, toggle: () => {}, disable: () => {} };
 }
 
-const TARGET_SELECTOR = "button:not([disabled]), a[href], [role='button']:not([aria-disabled='true']), [data-dwell]";
+const TARGET_SELECTOR = [
+  "button:not([disabled]):not([aria-disabled='true'])",
+  "a[href]:not([aria-disabled='true'])",
+  "input:not([type='hidden']):not([disabled]):not([readonly])",
+  "textarea:not([disabled]):not([readonly])",
+  "select:not([disabled])",
+  "[role='button']:not([aria-disabled='true'])",
+  "[role='checkbox']:not([aria-disabled='true'])",
+  "[role='menuitem']:not([aria-disabled='true'])",
+  "[role='option']:not([aria-disabled='true'])",
+  "[role='radio']:not([aria-disabled='true'])",
+  "[role='slider']:not([aria-disabled='true'])",
+  "[role='switch']:not([aria-disabled='true'])",
+  "[role='tab']:not([aria-disabled='true'])",
+  "[contenteditable='true']",
+  "[data-dwell]",
+].join(", ");
 // هامش داخل حدود الزر: التثبيت يُلغى عند الاقتراب من الحافة لمنع الضغط بالخطأ.
 const EDGE_INSET = 5;
 // سرعة قصوى (بكسل/إطار) يُعتبر بعدها المؤشر غير مستقر فيتوقف عدّ التثبيت.
@@ -30,16 +46,20 @@ export function EyeControlProvider({ children }) {
   const ringEl = useRef(null);
   const engineRef = useRef({ el: null, elapsed: 0, cooldown: 0, consumed: null, px: 0, py: 0 });
   const blinkRef = useRef(null);
+  const enable = useCallback(() => setActive(true), []);
+  const disable = useCallback(() => setActive(false), []);
+  const toggle = useCallback(() => setActive((v) => !v), []);
 
   const tracker = useHeadTracker({
     enabled: active,
     gain: profile?.sensitivity ?? 1,
+    smoothing: profile?.head_smoothing ?? 0.7,
     invertX: !!profile?.invert_x,
+    deviceId: profile?.camera_device_id ?? "",
     onBlink: () => blinkRef.current?.(),
   });
-  const { videoRef, pointRef, status, error, quality, signalLost, recenter } = tracker;
-  // التحكم لا يبدأ إلا بعد التأكد من وجود إشارة تتبع حقيقية من الكاميرا.
-  const trackingReady = status === "live" && quality > 0.45;
+  const { videoRef, pointRef, status, error, quality, faceDetected, signalLost, recenter } = tracker;
+  const trackingReady = calibrated && status === "live" && faceDetected && quality > 0.45;
 
   const targetAt = useCallback((x, y) => {
     const el = document.elementFromPoint(x * window.innerWidth, y * window.innerHeight);
@@ -83,7 +103,7 @@ export function EyeControlProvider({ children }) {
       const px = x * window.innerWidth;
       const py = y * window.innerHeight;
       if (cursorEl.current) {
-        cursorEl.current.style.opacity = "1";
+        cursorEl.current.style.opacity = trackingReady ? "1" : "0";
         cursorEl.current.style.transform = `translate3d(${px}px, ${py}px, 0)`;
       }
 
@@ -140,15 +160,21 @@ export function EyeControlProvider({ children }) {
 
   const value = {
     active,
-    enable: () => setActive(true),
-    disable: () => setActive(false),
-    toggle: () => setActive((v) => !v),
+    enable,
+    disable,
+    toggle,
     recenter,
     status,
     error,
     quality,
     signalLost,
     trackingReady,
+    faceDetected,
+    landmarksCount: tracker.landmarksCount,
+    direction: tracker.direction,
+    headPosition: tracker.headPosition,
+    pointRef,
+    landmarksRef: tracker.landmarksRef,
     calibrated,
     videoRef,
     flash,

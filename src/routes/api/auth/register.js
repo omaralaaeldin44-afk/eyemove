@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createSession, getDb, hashPassword, normalizeEmail, sessionCookie } from "@/lib/auth.server";
+import { notifyAdminOfNewRegistration } from "@/lib/mail.server";
 
 export const Route = createFileRoute("/api/auth/register")({
   server: {
@@ -23,9 +24,10 @@ export const Route = createFileRoute("/api/auth/register")({
         await db.prepare(
           "INSERT INTO users (id, email, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
         ).bind(id, email, salt, hash, new Date().toISOString()).run();
+        await notifyAdminOfNewRegistration({ email });
         const token = await createSession(db, id);
         return Response.json({ user: { id, email } }, {
-          headers: { "Set-Cookie": sessionCookie(token) },
+          headers: { "Set-Cookie": sessionCookie(token, undefined, new URL(request.url).protocol === "https:") },
         });
       },
     },

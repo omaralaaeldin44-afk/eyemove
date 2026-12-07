@@ -19,9 +19,23 @@ class NotRegisteredError extends Error {}
  * so these pages render in the browser only, and children inherit that.
  */
 export async function requireSignedIn({ context, location }) {
-  // A /me outage (429, 503) is not a sign-out: it rejects here and reaches the error
-  // boundary, whose "Try again" asks the server again (a failed query caches nothing).
-  const { user, error } = await context.queryClient.ensureQueryData(authQuery);
+  // If session/database resolution is unavailable, send the visitor to login with a clear
+  // message instead of rendering the generic application error screen.
+  let session;
+  try {
+    session = await context.queryClient.ensureQueryData(authQuery);
+  } catch {
+    throw redirect({
+      to: "/login",
+      search: {
+        returnTo: location.href,
+        from_url: location.href,
+        authError: "database_unavailable",
+      },
+      reloadDocument: true,
+    });
+  }
+  const { user, error } = session;
   if (user) return { user };
   // Thrown rather than returned so the children's loaders never run without a user.
   if (error?.type === "user_not_registered") throw new NotRegisteredError(error.message);

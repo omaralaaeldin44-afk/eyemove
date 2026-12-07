@@ -16,12 +16,13 @@ import {
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useEyeControl } from "@/components/eye/EyeControlContext";
 import { useProfile } from "@/lib/useProfile";
+import { isCalibrated } from "@/lib/eyeCalibration";
 import { say, stopSpeaking } from "@/lib/speak";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/control")({
   validateSearch: (search) => ({ start: search.start === "1" || search.start === 1 ? 1 : undefined }),
-  head: () => ({ meta: [{ title: "EyeMove — التحكم بدون لمس" }] }),
+  head: () => ({ meta: [{ title: "EVEMOVE — التحكم بدون لمس" }] }),
   component: ControlPage,
 });
 
@@ -49,13 +50,27 @@ function ControlPage() {
   const { start } = Route.useSearch();
   const autoStarted = useRef(false);
 
+  const toggleControl = () => {
+    if (eye.active) {
+      eye.disable();
+    } else if (eye.calibrated) {
+      eye.enable();
+    } else {
+      navigate({ to: "/calibration" });
+    }
+  };
+
   // ?start=1: زر «ابدأ جلسة التحكم» يفتح جلسة التحكم الفعلية مباشرة.
   useEffect(() => {
     if (start && !autoStarted.current) {
       autoStarted.current = true;
-      eye.enable();
+      if (isCalibrated()) {
+        eye.enable();
+      } else {
+        navigate({ to: "/calibration" });
+      }
     }
-  }, [start]);
+  }, [start, eye.enable, navigate]);
 
   const scroll = (dir) => window.scrollBy({ top: dir * Math.round(window.innerHeight * 0.65), behavior: "smooth" });
 
@@ -68,7 +83,7 @@ function ControlPage() {
 
       <button
         type="button"
-        onClick={eye.toggle}
+        onClick={toggleControl}
         className={cn(
           "flex w-full items-center justify-between gap-4 rounded-[1.4rem] p-5 text-start transition-colors",
           eye.active ? "bg-primary text-primary-foreground" : "bg-[#0c2b2b] text-[#eafaf7]",
@@ -77,12 +92,14 @@ function ControlPage() {
         <span>
           <span className="flex items-center gap-2 text-[1.05rem] font-semibold">
             {eye.active ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
-            {eye.active ? "إيقاف التحكم بالعين" : "تشغيل التحكم بالعين"}
+            {eye.active ? "إيقاف المساعدة بالرأس" : eye.calibrated ? "تشغيل المساعدة بالرأس" : "معايرة التحكم بالرأس أولًا"}
           </span>
           <span className="mt-1.5 block text-xs leading-relaxed opacity-80">
             {eye.active
               ? `المؤشر يعمل — تثبيت النظر ${dwell} ثانية للاختيار`
-              : "شغّل الكاميرا الأمامية لتبدأ التحكم بحركة رأسك"}
+              : eye.calibrated
+                ? "اسمح بالكاميرا أول مرة، ثم حرّك رأسك وثبّت فوق الخيار لاختياره."
+                : "المعايرة مطلوبة لضبط حركة المؤشر حسب رأسك قبل بدء التحكم."}
           </span>
         </span>
         <span

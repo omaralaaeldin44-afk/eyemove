@@ -1,45 +1,70 @@
-# EyeMove — TanStack Start
+# EyeMove
 
-EyeMove is built with [TanStack Start](https://tanstack.com/start), React 19 and plain JavaScript. Email/password accounts, Google sign-in and user records use Cloudflare D1. Communication speech uses the browser's Web Speech API and does not send phrase text to a speech-generation service.
-
-## What is in the starter
-
-| Route | File |
-| --- | --- |
-| `/` | `src/routes/index.jsx` — a placeholder home page, replaced by the app's own |
+EyeMove is a standalone TanStack Start application built with React 19 and plain JavaScript. It includes camera-based head tracking, Arabic communication and speech, games, training, AI chat, and a video library.
 
 ## Run locally
 
 ```bash
-npm ci
-npx wrangler d1 migrations apply eyemove-auth --local
+npm install
+Copy-Item .env.example .env
+npm run db:migrate
 npm run dev
 ```
 
-The local app is available at `http://127.0.0.1:5173`. Google sign-in also needs a Google OAuth web client. For local development, create an ignored `.dev.vars` file with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Add `http://127.0.0.1:5173/api/auth/google/callback` as an authorized redirect URI in Google Cloud.
+The app uses a local SQLite database at `data/eyemove.db` when `TURSO_DATABASE_URL` is unset. The first run applies the SQL files in `migrations/`. Never commit `.env` or the database file.
 
-The communication page includes 500 built-in Arabic phrases, search, favorites, recent phrases and a phrase composer. Speech stays on-device through the browser's Web Speech API; phrase text is never sent to a speech-generation service. A locally installed Arabic voice is required: if none is available, the app reports the problem and will not use a non-Arabic voice as a fallback. Install an Arabic text-to-speech voice in the operating system and reload the page.
+## Services and configuration
 
-## Build and publish
+All secrets are server-side environment variables. Copy `.env.example` to `.env` for local work, or set the same values in Vercel project settings:
+
+- **Database:** Turso in production (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`); SQLite locally.
+- **AI:** Gemini (`GEMINI_API_KEY`, optional `GEMINI_MODEL`). Chat requires a signed-in user and returns an explicit Arabic error when not configured.
+- **Sign-in:** Email/password is local to EyeMove. Google sign-in additionally needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; register `/api/auth/google/callback` as an authorized redirect URI.
+- **Email:** Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM`. Password-reset emails use these settings, and new-account notifications (email/password and Google sign-ups) are sent to `EYEMOVE_ADMIN_EMAIL`. Delivery failures are logged on the server; registration remains available.
+- **MFA:** Authenticator apps work without an external provider. Set a private, persistent `MFA_ENCRYPTION_KEY` (at least 32 characters) to encrypt TOTP secrets at rest. SMS MFA uses Twilio; set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and either `TWILIO_FROM_NUMBER` or `TWILIO_MESSAGING_SERVICE_SID`.
+- **Video storage:** Set S3-compatible credentials and `S3_PUBLIC_BASE_URL`. Uploads use short-lived presigned PUT URLs, so large files do not pass through Vercel functions. Configure bucket CORS to allow `PUT` from the app's origin and allow the `Content-Type` header.
+- **Video administration:** `EYEMOVE_ADMIN_EMAIL` grants upload/edit/delete access to that signed-in account.
+
+The `.env` file is ignored by Git. Never prefix a secret with `VITE_`.
+
+## Database migrations and existing data
+
+Run pending migrations against the configured database:
 
 ```bash
+npm run db:migrate
+```
+
+This command targets local SQLite by default and Turso only when the Turso environment variables are set. Review `migrations/` before running it against production. The application does not migrate production automatically.
+
+An existing Cloudflare D1 export is not imported automatically. Before importing it, create a backup of the target Turso database and validate the export against a disposable database; the export file must be available locally before it can be checked for schema compatibility. Do not point the app at production until user records and videos have been verified.
+
+## Build and deploy to Vercel
+
+```bash
+npm run lint
 npm run build
 ```
 
-Before deploying, create a Cloudflare D1 database, replace the placeholder `database_id` in `wrangler.jsonc`, apply migrations remotely, and configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as Worker secrets. Add the deployed `/api/auth/google/callback` URL to the Google OAuth client.
+The Nitro Vercel preset writes the deployment output under `.vercel/output`. Import the repository into Vercel, use `npm run build`, set the production variables listed above, and deploy. Apply database migrations explicitly before switching production traffic.
 
-There is no `index.html`: the HTML document is rendered on the server from `src/routes/__root.jsx`. The build runs through the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), so dev and build both execute server code in `workerd`.
+## PWA installation
 
-## How the pieces fit
+EyeMove includes a web app manifest and service worker. After deploying over HTTPS, users can install it from Chrome/Edge using the install prompt or the install card on the landing page and in Settings. On iOS Safari, use Share → Add to Home Screen.
 
-- **Pages** are files in `src/routes/`. A route's `loader` runs on the server for a document request and in the browser for a client navigation; `Route.useLoaderData()` gives the component the resolved data.
-- **Authentication and user records** use the D1 binding `DB`. The server routes under `src/routes/api/auth/` issue HttpOnly session cookies; `/api/data/$entity` only allows a fixed set of user-owned record types and scopes each query to the session user.
-- **Google sign-in** uses the OAuth authorization-code flow with PKCE. The client secret is read from the Cloudflare Worker environment and must never be exposed to browser code.
-- **Server functions** are created with `createServerFn`. `src/start.js` retains Base44 middleware for the existing generated-speech integration; the app's login and user-record endpoints do not depend on Base44 authentication.
-- **Server routes** (`src/routes/api/*.js`) handle browser requests and run in the Cloudflare Worker. Do not trust client-supplied user IDs: obtain the user from the session cookie and scope database reads and writes to that user.
-- **Server-only code** lives in `*.server.js` files (TanStack refuses to bundle them for the browser).
-- **Auth** is resolved client-side after hydration (`useAuth()`); the server reads the session from an HttpOnly cookie. User-specific pages use `ssr: false`.
-- **Sign-in and gated pages** live in `src/components/auth/` and `src/routes/_authed/`.
-- **Text-to-speech** uses browser `speechSynthesis`; Arabic voices are selected in the order Egyptian Arabic, Saudi Arabic, then any available Arabic voice. When no Arabic voice is installed, speech fails with an explicit message rather than using a non-Arabic voice.
-- **AI**: TanStack AI is installed and runs on the Base44 AI gateway, with no API key and usage billed to the app's AI credits. `gatewayModel(context.getBase44())` in `src/lib/ai.server.js` builds the adapter; `AGENTS.md` has a streaming chat example (a server function plus `useChat`).
-- **Caching**: the platform caches only what a route opts into via `headers()` (`Cache-Control: public, s-maxage=…`). Everything else is served fresh.
+## Head tracking and accessibility
+
+- MediaPipe Face Landmarker runs in the browser; camera frames are not uploaded.
+- Camera access requires permission and a secure origin (`localhost` is allowed). Complete the five-point calibration and validate all four directions on the tracking test screen.
+- The eight-destination bottom navigation supports touch and head-pointer selection. The emergency page remains accessible from the home screen.
+- Arabic speech uses included recordings for built-in phrases and the device's Arabic speech voice for custom text.
+
+## Project layout
+
+- `src/routes/` contains file-based routes and server API handlers.
+- `src/lib/db.server.js` provides the Turso/SQLite adapter used by authentication, records, and video routes.
+- `src/lib/ai.server.js` calls Gemini only on the server.
+- `src/lib/storage.server.js` signs S3-compatible uploads and removes stored media.
+- `migrations/` contains ordered SQLite-compatible schema migrations.
+
+There is no `index.html`; TanStack Start renders the document from `src/routes/__root.jsx`.

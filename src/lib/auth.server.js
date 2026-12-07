@@ -1,9 +1,9 @@
-import { env } from "cloudflare:workers";
+import { getDb as getStandaloneDb } from "@/lib/db.server";
 
 export const SESSION_COOKIE = "eyemove_session";
 
-export function getDb(context) {
-  return env?.DB ?? context?.cloudflare?.env?.DB ?? context?.env?.DB;
+export function getDb() {
+  return getStandaloneDb();
 }
 
 function bytesToHex(bytes) {
@@ -51,12 +51,12 @@ export function parseCookies(cookieHeader = "") {
   );
 }
 
-export function sessionCookie(token, maxAge = 2592000) {
-  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${maxAge}`;
+export function sessionCookie(token, maxAge = 2592000, secure = true) {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}; Max-Age=${maxAge}`;
 }
 
-export function clearSessionCookie() {
-  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=0`;
+export function clearSessionCookie(secure = true) {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}; Max-Age=0`;
 }
 
 export async function createSession(db, userId) {

@@ -1,11 +1,33 @@
-import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
+import { GoogleGenAI } from "@google/genai";
+import { serverEnv } from "./env.server.js";
 
-// A TanStack AI chat adapter on the Base44 AI gateway: OpenAI-compatible, no API
-// key, billed to the app's AI credits. Pass `context.getBase44()`. The gateway is
-// called as the app (service role) because an owner can restrict it to server-side
-// calls, which refuses a visitor's token, so authenticate the caller first.
-// "automatic" lets the platform pick the model; named models cost more credits.
-export const gatewayModel = (base44, model = "automatic") => {
-  const { baseURL, token, headers } = base44.asServiceRole.aiGateway.connection();
-  return openaiCompatibleText(model, { name: "base44", baseURL, apiKey: token, defaultHeaders: headers });
-};
+const SYSTEM_PROMPT = [
+  "أنت مساعد EVEMOVE للتواصل مع أشخاص لديهم صعوبات حركية.",
+  "أجب بالعربية الواضحة وبجمل قصيرة ولطيفة، ولا تفترض أن المستخدم يستطيع الكتابة أو الحركة.",
+  "لا تشخّص الأمراض ولا تستبدل الطبيب. عند ذكر ألم شديد أو خطر عاجل، اطلب منه إبلاغ مقدم الرعاية أو خدمات الطوارئ المحلية فورًا.",
+  "لا تدّعِ تنفيذ اتصال أو إجراء خارج المحادثة.",
+].join(" ");
+
+export async function generateArabicReply(messages) {
+  const apiKey = serverEnv.GEMINI_API_KEY;
+  if (!apiKey) {
+    const error = new Error("محادثة الذكاء الاصطناعي غير مهيأة. أضف GEMINI_API_KEY إلى إعدادات الخادم.");
+    error.code = "AI_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const response = await ai.models.generateContent({
+    model: serverEnv.GEMINI_MODEL || "gemini-2.5-flash",
+    contents: messages.map(({ role, content }) => ({
+      role: role === "assistant" ? "model" : "user",
+      parts: [{ text: content }],
+    })),
+    config: {
+      systemInstruction: SYSTEM_PROMPT,
+      maxOutputTokens: 700,
+      temperature: 0.6,
+    },
+  });
+  return response.text?.trim() || "";
+}

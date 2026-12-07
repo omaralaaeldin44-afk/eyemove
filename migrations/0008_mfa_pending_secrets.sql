@@ -1,0 +1,3 @@
+ALTER TABLE mfa_factors ADD COLUMN totp_pending_secret TEXT;
+ALTER TABLE mfa_tokens ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mfa_sms_codes ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;

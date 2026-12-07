@@ -1,36 +1,55 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FRAME_H, FRAME_W, OneEuro, buildProfiles, estimateShift } from "@/components/eye/motion";
+import { OneEuro } from "@/components/eye/motion";
+import { extractHeadFeatures, mapHeadToScreen } from "@/lib/headTracking";
 import { loadCalibration } from "@/lib/eyeCalibration";
 
-const FRAME_MS = 34;
-// أقل إزاحة تُعد حركة حقيقية (وما دونها ضجيج كاميرا) — يمنع اهتزاز المؤشر.
-const NOISE_FLOOR = 0.0016;
-// أقل ارتباط مقبول بين الإطارين لاعتبار القياس موثوقًا.
-const MIN_SCORE = 0.4;
-const MAX_HEAD = 2.5;
-const SMOOTH = { minCutoff: 1.2, beta: 0.6 };
+const MODEL_URL = `${import.meta.env.BASE_URL}models/face_landmarker.task`;
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
+const FRAME_INTERVAL = 45;
+const REPORT_INTERVAL = 180;
+const BLINK_THRESHOLD = 0.72;
 
-const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
-const softDeadzone = (v, dz) => (Math.abs(v) <= dz ? 0 : Math.sign(v) * (Math.abs(v) - dz));
+function filterOptions(level) {
+  const smoothing = Math.min(1, Math.max(0, Number(level) || 0));
+  return { minCutoff: 4 - smoothing * 3.2, beta: 1.1 - smoothing * 0.9 };
+}
 
-/**
- * تتبع حركة الرأس عبر الكاميرا الأمامية داخل الجهاز فقط.
- * يقيس إزاحة الصورة الحقيقية بين الإطارات، ثم يراكمها كموضع رأس،
- * ويحوّلها إلى موضع على الشاشة وفق معايرة الجهاز. لا تُحفظ أي صورة ولا تُرسل إلى أي خادم.
- */
-export function useHeadTracker({ enabled, gain = 1, invertX = false, onBlink, onSample }) {
+function cameraError(err) {
+  if (err?.name === "NotAllowedError" || err?.name === "SecurityError") {
+    return "لم يتم السماح باستخدام الكاميرا. افتح إعدادات المتصفح وامنح الإذن ثم أعد المحاولة.";
+  }
+  if (err?.name === "NotFoundError" || err?.name === "OverconstrainedError") {
+    return "لم نجد الكاميرا المختارة. اختر كاميرا أخرى من شاشة اختبار التتبع.";
+  }
+  if (err?.name === "NotReadableError") {
+    return "الكاميرا مستخدمة في تطبيق آخر. أغلقه ثم أعد المحاولة.";
+  }
+  return "تعذّر تشغيل الكاميرا أو تحميل نموذج تتبع الوجه. تحقّق من الاتصال ثم أعد المحاولة.";
+}
+
+export function useHeadTracker({
+  enabled,
+  gain = 1,
+  smoothing = 0.7,
+  invertX = false,
+  deviceId = "",
+  onBlink,
+  onSample,
+}) {
   const videoRef = useRef(null);
   const pointRef = useRef({ x: 0.5, y: 0.5 });
-  const headRef = useRef({ x: 0, y: 0 });
-  const statsRef = useRef({ maxDelta: 0, frames: 0 });
-  const calibRef = useRef(loadCalibration());
+  const landmarksRef = useRef(null);
+  const statsRef = useRef({ frames: 0, faceFrames: 0 });
+  const calibrationRef = useRef(null);
   const resetFilterRef = useRef(null);
-
   const gainRef = useRef(gain);
+  const smoothingRef = useRef(smoothing);
   const invertRef = useRef(invertX);
   const blinkRef = useRef(onBlink);
   const sampleRef = useRef(onSample);
+
   gainRef.current = gain;
+  smoothingRef.current = smoothing;
   invertRef.current = invertX;
   blinkRef.current = onBlink;
   sampleRef.current = onSample;
@@ -38,16 +57,20 @@ export function useHeadTracker({ enabled, gain = 1, invertX = false, onBlink, on
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
   const [quality, setQuality] = useState(0);
+  const [faceDetected, setFaceDetected] = useState(false);
+  const [landmarksCount, setLandmarksCount] = useState(0);
+  const [direction, setDirection] = useState("ثابت");
+  const [headPosition, setHeadPosition] = useState({ x: 0.5, y: 0.5 });
   const [signalLost, setSignalLost] = useState(false);
+  const [calibrated, setCalibrated] = useState(false);
 
   const recenter = useCallback(() => {
-    headRef.current = { x: 0, y: 0 };
-    pointRef.current = { x: 0.5, y: 0.5 };
     resetFilterRef.current?.();
+    pointRef.current = { x: 0.5, y: 0.5 };
   }, []);
 
   const resetStats = useCallback(() => {
-    statsRef.current = { maxDelta: 0, frames: 0 };
+    statsRef.current = { frames: 0, faceFrames: 0 };
   }, []);
 
   useEffect(() => {
@@ -55,192 +78,228 @@ export function useHeadTracker({ enabled, gain = 1, invertX = false, onBlink, on
       setStatus("idle");
       setError(null);
       setQuality(0);
+      setFaceDetected(false);
+      setLandmarksCount(0);
+      setDirection("ثابت");
       setSignalLost(false);
-      return;
+      return undefined;
     }
+
+    calibrationRef.current = loadCalibration();
+    setCalibrated(calibrationRef.current.at > 0);
+
     if (!navigator.mediaDevices?.getUserMedia) {
       setStatus("error");
-      setError("هذا المتصفح لا يدعم الكاميرا. افتح التطبيق في متصفح حديث عبر اتصال آمن (https).");
-      return;
+      setError("هذا المتصفح لا يدعم الكاميرا. افتح التطبيق عبر اتصال آمن (https) في متصفح حديث.");
+      return undefined;
     }
 
     let cancelled = false;
     let raf = 0;
     let stream = null;
-    const canvas = document.createElement("canvas");
-    canvas.width = FRAME_W;
-    canvas.height = FRAME_H;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const gray = new Float32Array(FRAME_W * FRAME_H);
-
-    const s = {
-      prev: null,
-      lastTs: 0,
-      frames: 0,
-      maxDelta: 0,
-      q: 0,
+    let landmarker = null;
+    const state = {
+      lastFrameAt: 0,
+      lastVideoTime: -1,
       lastReport: 0,
-      lastCalibCheck: 0,
-      eyeBase: 0,
+      lastCalibrationRead: 0,
+      lastFeature: null,
+      lastDirectionAt: 0,
+      lastBlinkAt: 0,
       blinkFrames: 0,
-      lastBlink: 0,
-      filterX: new OneEuro(SMOOTH),
-      filterY: new OneEuro(SMOOTH),
-      lastFilter: 0,
+      faceQuality: 0,
+      frames: 0,
+      faceFrames: 0,
+      lastSmoothing: smoothingRef.current,
+      filterX: new OneEuro(filterOptions(smoothingRef.current)),
+      filterY: new OneEuro(filterOptions(smoothingRef.current)),
+      lastFilterAt: 0,
     };
 
     resetFilterRef.current = () => {
-      s.filterX = new OneEuro(SMOOTH);
-      s.filterY = new OneEuro(SMOOTH);
-      s.lastFilter = 0;
-      s.prev = null;
+      state.filterX = new OneEuro(filterOptions(smoothingRef.current));
+      state.filterY = new OneEuro(filterOptions(smoothingRef.current));
+      state.lastFilterAt = 0;
+      state.lastFeature = null;
     };
 
-    const loop = (ts) => {
+    const report = (now, features, sample, count) => {
+      if (now - state.lastReport < REPORT_INTERVAL) return;
+      state.lastReport = now;
+      setFaceDetected(!!features);
+      setLandmarksCount(count);
+      setQuality(Math.round(state.faceQuality * 100) / 100);
+      setSignalLost(!features || state.faceQuality < 0.35);
+      if (features) {
+        setHeadPosition({ x: features.x, y: features.y });
+        setDirection(sample.direction);
+      } else {
+        setDirection("الوجه غير مكتشف");
+      }
+    };
+
+    const loop = (now) => {
       if (cancelled) return;
       raf = requestAnimationFrame(loop);
-      // عند خفاء التطبيق (مكالمة أو تبديل تطبيق) نتوقف عن المعالجة تمامًا.
       if (document.hidden) {
-        s.prev = null;
-        s.lastTs = 0;
+        state.lastVideoTime = -1;
+        state.lastFeature = null;
         return;
       }
       const video = videoRef.current;
-      if (!video || video.readyState < 2 || !video.videoWidth) return;
-      if (ts - s.lastTs < FRAME_MS) return;
-      const dt = s.lastTs ? Math.min(0.15, (ts - s.lastTs) / 1000) : 0.034;
-      s.lastTs = ts;
+      if (!video || video.readyState < 2 || !video.videoWidth || now - state.lastFrameAt < FRAME_INTERVAL) return;
+      if (video.currentTime === state.lastVideoTime) return;
+      state.lastFrameAt = now;
+      state.lastVideoTime = video.currentTime;
 
-      // صورة معكوسة كالمرآة: تحريك الرأس يمينًا يحرّك المؤشر يمينًا
-      ctx.save();
-      ctx.translate(FRAME_W, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0, FRAME_W, FRAME_H);
-      ctx.restore();
+      const result = landmarker.detectForVideo(video, now);
+      state.frames += 1;
+      statsRef.current = { frames: state.frames, faceFrames: state.faceFrames };
+      const landmarks = result.faceLandmarks?.[0];
+      const features = extractHeadFeatures(landmarks);
+      let sample = { faceDetected: false, landmarksCount: landmarks?.length ?? 0, frames: state.frames };
 
-      const data = ctx.getImageData(0, 0, FRAME_W, FRAME_H).data;
-      let eyeSum = 0;
-      let eyeCount = 0;
-      for (let y = 0; y < FRAME_H; y++) {
-        const row = y * FRAME_W;
-        for (let x = 0; x < FRAME_W; x++) {
-          const p = (row + x) * 4;
-          const v = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
-          gray[row + x] = v;
-          if (y > FRAME_H * 0.24 && y < FRAME_H * 0.54 && x > FRAME_W * 0.3 && x < FRAME_W * 0.7) {
-            eyeSum += v;
-            eyeCount += 1;
+      if (features) {
+        state.faceFrames += 1;
+        state.faceQuality = Math.min(1, state.faceQuality + 0.18);
+        if (state.lastSmoothing !== smoothingRef.current) {
+          state.lastSmoothing = smoothingRef.current;
+          resetFilterRef.current?.();
+        }
+        const dt = state.lastFilterAt ? Math.min(0.2, (now - state.lastFilterAt) / 1000) : FRAME_INTERVAL / 1000;
+        state.lastFilterAt = now;
+        const filtered = {
+          ...features,
+          x: state.filterX.filter(features.x, dt),
+          y: state.filterY.filter(features.y, dt),
+        };
+        const movementX = state.lastFeature ? filtered.x - state.lastFeature.x : 0;
+        const movementY = state.lastFeature ? filtered.y - state.lastFeature.y : 0;
+        const movement = Math.hypot(movementX, movementY);
+        const previous = state.lastFeature;
+        state.lastFeature = filtered;
+
+        const calibration = calibrationRef.current;
+        const nextPoint = mapHeadToScreen(filtered, calibration, gainRef.current || 1, invertRef.current);
+        pointRef.current = nextPoint;
+        landmarksRef.current = {
+          nose: features.nose,
+          leftEye: features.leftEye,
+          rightEye: features.rightEye,
+          eyeCenter: features.eyeCenter,
+        };
+
+        let currentDirection = "ثابت";
+        if (movement > 0.0015) {
+          currentDirection = Math.abs(movementX) >= Math.abs(movementY)
+            ? movementX > 0 ? "يمين" : "يسار"
+            : movementY > 0 ? "أسفل" : "أعلى";
+          state.lastDirectionAt = now;
+        } else if (now - state.lastDirectionAt < 450 && previous) {
+          currentDirection = "جارٍ التحرك";
+        }
+
+        const blinkScores = result.faceBlendshapes?.[0]?.categories ?? [];
+        const leftBlink = blinkScores.find((item) => item.categoryName === "eyeBlinkLeft")?.score ?? 0;
+        const rightBlink = blinkScores.find((item) => item.categoryName === "eyeBlinkRight")?.score ?? 0;
+        if (leftBlink > BLINK_THRESHOLD && rightBlink > BLINK_THRESHOLD) {
+          state.blinkFrames += 1;
+          if (state.blinkFrames >= 2 && now - state.lastBlinkAt > 1200) {
+            state.lastBlinkAt = now;
+            blinkRef.current?.();
           }
+        } else {
+          state.blinkFrames = 0;
         }
-      }
 
-      const profile = buildProfiles(gray);
-      if (!s.prev) {
-        s.prev = profile;
-        return;
-      }
-
-      const { dx, dy, scoreX, scoreY } = estimateShift(s.prev, profile);
-      s.prev = profile;
-      s.frames += 1;
-
-      // جودة التتبع: هل الصورة تحتوي تفاصيل كافية لقياس موثوق؟ (وجه موجود وإضاءة كافية)
-      const conf = Math.min(scoreX, scoreY);
-      s.q = s.q * 0.92 + Math.max(0, conf) * 0.08;
-
-      const ax = scoreX > MIN_SCORE && Math.abs(dx) > NOISE_FLOOR ? dx : 0;
-      const ay = scoreY > MIN_SCORE && Math.abs(dy) > NOISE_FLOOR ? dy : 0;
-      const shiftMag = Math.hypot(ax, ay);
-      if (shiftMag > s.maxDelta) s.maxDelta = shiftMag;
-      statsRef.current = { maxDelta: s.maxDelta, frames: s.frames };
-
-      if (s.q > 0.3) {
-        headRef.current = {
-          x: clamp(headRef.current.x + (invertRef.current ? -ax : ax), -MAX_HEAD, MAX_HEAD),
-          y: clamp(headRef.current.y + ay, -MAX_HEAD, MAX_HEAD),
+        sample = {
+          faceDetected: true,
+          landmarksCount: landmarks.length,
+          features: { x: filtered.x, y: filtered.y },
+          landmarks: {
+            nose: features.nose,
+            eyeCenter: features.eyeCenter,
+            leftEye: features.leftEye,
+            rightEye: features.rightEye,
+          },
+          dx: movementX,
+          dy: movementY,
+          mag: movement,
+          frames: state.frames,
+          confidence: state.faceQuality,
+          direction: currentDirection,
+          cursor: nextPoint,
         };
-        const cal = calibRef.current;
-        const sens = gainRef.current || 1;
-        const targetX = 0.5 + ((softDeadzone(headRef.current.x, cal.rangeX * 0.05) * sens) / cal.rangeX) * 0.5;
-        const targetY = 0.5 + ((softDeadzone(headRef.current.y, cal.rangeY * 0.05) * sens) / cal.rangeY) * 0.5;
-        const fdt = s.lastFilter ? Math.min(0.2, (ts - s.lastFilter) / 1000) : 0.034;
-        s.lastFilter = ts;
-        pointRef.current = {
-          x: clamp(s.filterX.filter(targetX, fdt), 0.01, 0.99),
-          y: clamp(s.filterY.filter(targetY, fdt), 0.01, 0.99),
-        };
+        sampleRef.current?.(sample);
+        report(now, features, sample, landmarks.length);
+      } else {
+        state.faceQuality = Math.max(0, state.faceQuality - 0.16);
+        state.lastFeature = null;
+        state.blinkFrames = 0;
+        landmarksRef.current = null;
+        sampleRef.current?.(sample);
+        report(now, null, sample, sample.landmarksCount);
       }
 
-      sampleRef.current?.({
-        dx: ax,
-        dy: ay,
-        hx: headRef.current.x,
-        hy: headRef.current.y,
-        mag: shiftMag,
-        frames: s.frames,
-        confidence: s.q,
-      });
-
-      // رمش: انخفاض مفاجئ في سطوع العينين أثناء سكون الرأس
-      const eyeMean = eyeCount ? eyeSum / eyeCount : 0;
-      s.eyeBase = s.eyeBase ? s.eyeBase * 0.97 + eyeMean * 0.03 : eyeMean;
-      if (s.eyeBase && eyeMean < s.eyeBase * 0.9 && shiftMag < 0.004) {
-        s.blinkFrames += 1;
-        if (s.blinkFrames === 3 && ts - s.lastBlink > 1200) {
-          s.lastBlink = ts;
-          blinkRef.current?.();
+      if (now - state.lastCalibrationRead > 600) {
+        state.lastCalibrationRead = now;
+        const latest = loadCalibration();
+        if (latest.at !== calibrationRef.current.at) {
+          calibrationRef.current = latest;
+          setCalibrated(latest.at > 0);
+          resetFilterRef.current?.();
         }
-      } else if (eyeMean > s.eyeBase * 0.95) {
-        s.blinkFrames = 0;
-      }
-
-      // إعادة قراءة المعايرة عند إتمامها في صفحة المعايرة
-      if (ts - s.lastCalibCheck > 700) {
-        s.lastCalibCheck = ts;
-        const cal = loadCalibration();
-        if (cal.at !== calibRef.current.at) calibRef.current = cal;
-      }
-
-      if (ts - s.lastReport > 220) {
-        s.lastReport = ts;
-        setQuality(Math.round(s.q * 100) / 100);
-        // إشارة ضعيفة: الوجه خارج الإطار أو الإضاءة غير كافية
-        setSignalLost(s.q < 0.2);
       }
     };
 
     const start = async () => {
       setStatus("starting");
       setError(null);
+      setFaceDetected(false);
+      setQuality(0);
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "user",
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 30 },
-          },
-          audio: false,
-        });
+        const videoConstraints = {
+          ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "user" } }),
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 24, max: 30 },
+        };
+        stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stream.getTracks().forEach((track) => track.stop());
           return;
         }
         const video = videoRef.current;
-        if (!video) return;
+        if (!video) throw new Error("تعذّر العثور على عنصر الكاميرا.");
         video.srcObject = stream;
-        await video.play().catch(() => {});
+        await video.play();
+
+        const { FilesetResolver, FaceLandmarker } = await import("@mediapipe/tasks-vision");
+        const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+        landmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
+          runningMode: "VIDEO",
+          numFaces: 1,
+          minFaceDetectionConfidence: 0.55,
+          minFacePresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55,
+          outputFaceBlendshapes: true,
+        });
+        if (cancelled) {
+          landmarker.close();
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         setStatus("live");
         raf = requestAnimationFrame(loop);
       } catch (err) {
+        if (cancelled) return;
         setStatus("error");
-        setError(
-          err?.name === "NotAllowedError" || err?.name === "SecurityError"
-            ? "لم يتم السماح باستخدام الكاميرا. افتح إعدادات المتصفح وامنح الإذن ثم أعد المحاولة."
-            : err?.name === "NotFoundError"
-              ? "لم نجد كاميرا على هذا الجهاز."
-              : "تعذّر تشغيل الكاميرا على هذا الجهاز.",
-        );
+        setError(err?.message?.includes("تعذّر العثور")
+          ? err.message
+          : cameraError(err));
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+        if (videoRef.current) videoRef.current.srcObject = null;
       }
     };
 
@@ -249,11 +308,28 @@ export function useHeadTracker({ enabled, gain = 1, invertX = false, onBlink, on
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
-      if (stream) stream.getTracks().forEach((t) => t.stop());
+      landmarker?.close();
+      if (stream) stream.getTracks().forEach((track) => track.stop());
       const video = videoRef.current;
       if (video) video.srcObject = null;
     };
-  }, [enabled]);
+  }, [deviceId, enabled]);
 
-  return { videoRef, pointRef, statsRef, status, error, quality, signalLost, recenter, resetStats };
+  return {
+    videoRef,
+    pointRef,
+    landmarksRef,
+    statsRef,
+    status,
+    error,
+    quality,
+    faceDetected,
+    landmarksCount,
+    direction,
+    headPosition,
+    signalLost,
+    calibrated,
+    recenter,
+    resetStats,
+  };
 }

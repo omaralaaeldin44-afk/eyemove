@@ -2,19 +2,36 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Clock3, Heart, Keyboard, MessageSquare, Search, Star, Volume2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Image } from "@/components/ui/image";
 import { Input } from "@/components/ui/input";
 import { LetterKeyboard } from "@/components/communicate/LetterKeyboard";
 import { PhraseComposer } from "@/components/communicate/PhraseComposer";
 import { SentenceBar } from "@/components/communicate/SentenceBar";
+import { IMAGES } from "@/components/site/images";
 import { PHRASE_CATEGORIES, PHRASE_LIBRARY } from "@/lib/phrase-library";
 import { PHRASE_SEED } from "@/lib/defaults";
 import { useAuth } from "@/lib/AuthContext";
 import { useOwned } from "@/lib/useOwned";
 import { useProfile } from "@/lib/useProfile";
-import { primeVoices, say, speechStatus, stopSpeaking, subscribeSpeechStatus } from "@/lib/speak";
+import { canReplay, primeVoices, replayLastSpeech, say, stopSpeaking, subscribeSpeechStatus, unlockAudio } from "@/lib/speak";
+import { SPEECH_PROMPTS } from "@/lib/speech-clip-texts";
 
 const INITIAL_PHRASE_COUNT = 24;
 const MAX_RECENT = 30;
+const CATEGORY_IMAGES = {
+  food: IMAGES.smile,
+  hygiene: IMAGES.face,
+  health: IMAGES.face,
+  rest: IMAGES.audience,
+  movement: IMAGES.head,
+  family: IMAGES.audience,
+  emergency: IMAGES.emergency,
+  emotions: IMAGES.smile,
+  activities: IMAGES.phone,
+  home: IMAGES.keyboard,
+  visits: IMAGES.phone,
+  other: IMAGES.keyboard,
+};
 
 function readStoredIds(key) {
   try {
@@ -33,7 +50,7 @@ function writeStoredIds(key, ids) {
 }
 
 export const Route = createFileRoute("/_authed/communicate")({
-  head: () => ({ meta: [{ title: "EyeMove — التواصل" }] }),
+  head: () => ({ meta: [{ title: "EVEMOVE — التواصل" }] }),
   component: CommunicatePage,
 });
 
@@ -51,7 +68,7 @@ function CommunicatePage() {
   const [recentIds, setRecentIds] = useState([]);
   const [storageMessage, setStorageMessage] = useState("");
   const [speechMessage, setSpeechMessage] = useState("");
-  const [voiceStatus, setVoiceStatus] = useState("loading");
+  const [hasLastSpeech, setHasLastSpeech] = useState(false);
 
   const rate = profile?.voice_rate ?? 0.9;
   const volume = profile?.voice_volume ?? 1;
@@ -69,9 +86,7 @@ function CommunicatePage() {
 
   useEffect(() => {
     primeVoices();
-    setVoiceStatus(speechStatus());
     const unsubscribe = subscribeSpeechStatus((state) => {
-      setVoiceStatus(speechStatus());
       if (state.message) setSpeechMessage(state.message);
     });
     return unsubscribe;
@@ -114,6 +129,12 @@ function CommunicatePage() {
     }
     setSpeechMessage("جارٍ تجهيز النطق...");
     const result = await say(text, { rate, volume, voiceGender });
+    setHasLastSpeech(canReplay());
+    setSpeechMessage(result.message);
+  };
+
+  const replaySpeech = async () => {
+    const result = await replayLastSpeech();
     setSpeechMessage(result.message);
   };
 
@@ -202,12 +223,6 @@ function CommunicatePage() {
       ? "min-h-20 p-3"
       : "min-h-28 p-4";
 
-  const speechNotice = voiceStatus === "unsupported"
-    ? "المتصفح لا يدعم النطق الصوتي. استخدم Chrome أو Safari حديثًا."
-    : voiceStatus === "no-arabic-voice"
-      ? "لا يوجد صوت عربي مثبت على هذا الجهاز. لن يُستخدم صوت بلغة أخرى؛ ثبّت صوتًا عربيًا من إعدادات تحويل النص إلى كلام ثم حدّث الصفحة."
-      : "";
-
   return (
     <div className="space-y-5">
       <PageHeader title="التواصل بدون كلام" subtitle="اختر جملة باللمس أو بالمؤشر؛ تُنطق بعد تأكيد الاختيار." />
@@ -221,7 +236,10 @@ function CommunicatePage() {
         </div>
         <button
           type="button"
-          onClick={() => void speakText("أريد أن أشرب الماء.")}
+          onClick={() => {
+            unlockAudio();
+            void speakText(SPEECH_PROMPTS.communicateTest);
+          }}
           className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
         >
           <Volume2 className="h-5 w-5" aria-hidden="true" />
@@ -229,12 +247,7 @@ function CommunicatePage() {
         </button>
       </div>
 
-      {speechNotice && (
-        <p role="status" className="rounded-2xl bg-secondary/70 px-4 py-3 text-sm leading-relaxed text-secondary-foreground">
-          {speechNotice}
-        </p>
-      )}
-      {speechMessage && voiceStatus !== "unsupported" && voiceStatus !== "no-arabic-voice" && (
+      {speechMessage && (
         <p role="status" aria-live="polite" className="rounded-2xl border border-border/70 bg-card px-4 py-3 text-sm leading-relaxed">
           {speechMessage}
         </p>
@@ -243,7 +256,8 @@ function CommunicatePage() {
 
       <SentenceBar
         text={sentence}
-        onSpeak={() => void speakText(sentence)}
+        onSpeak={() => (sentence.trim() ? void speakText(sentence) : void replaySpeech())}
+        canReplay={hasLastSpeech}
         onStop={() => {
           stopSpeaking();
           setSpeechMessage("تم إيقاف الصوت.");
@@ -282,7 +296,7 @@ function CommunicatePage() {
           />
         </label>
 
-        <div className="flex gap-2 overflow-x-auto pb-2" role="group" aria-label="تصفية الجمل">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="تصفية الجمل">
           {[
             { id: "all", label: `الكل (${phrases.length})`, icon: null },
             { id: "favorites", label: `المفضلة (${favoriteIds.length})`, icon: Heart },
@@ -296,41 +310,47 @@ function CommunicatePage() {
                 setCategoryId("all");
               }}
               aria-pressed={phraseView === id}
-              className={`flex min-h-12 shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold ${phraseView === id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+              className={`flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center text-xs font-semibold sm:gap-2 sm:px-4 sm:text-sm ${phraseView === id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
             >
-              {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
-              {label}
+              {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              <span>{label}</span>
             </button>
           ))}
         </div>
 
         {phraseView === "all" && (
-          <div className="flex gap-2 overflow-x-auto pb-2" role="group" aria-label="أقسام الجمل">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3" role="group" aria-label="أقسام الجمل">
             <button
               type="button"
               onClick={() => setCategoryId("all")}
               aria-pressed={categoryId === "all"}
-              className={`min-h-12 shrink-0 rounded-2xl px-4 py-3 text-sm font-semibold ${categoryId === "all" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+              className="communicate-category-card communicate-category-card--all snap-start"
             >
-              كل الأقسام
+              <span className="relative z-10 grid h-9 w-9 place-items-center rounded-full bg-white/15 text-2xl" aria-hidden="true">✨</span>
+              <span className="relative z-10 text-xs font-semibold">كل الأقسام</span>
+              <span className="relative z-10 text-[0.65rem] opacity-75">{phrases.length} جملة</span>
             </button>
-            {PHRASE_CATEGORIES.map((category) => (
+            {PHRASE_CATEGORIES.map((category, index) => (
               <button
                 key={category.id}
                 type="button"
                 onClick={() => setCategoryId(category.id)}
                 aria-pressed={categoryId === category.id}
-                className={`flex min-h-12 shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold ${categoryId === category.id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                className="communicate-category-card group snap-start"
+                style={{ "--item-index": Math.min(index, 6) }}
               >
-                <span aria-hidden="true">{category.icon}</span>
-                {category.label} ({category.count})
+                <Image src={CATEGORY_IMAGES[category.id] || IMAGES.keyboard} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                <span className="communicate-category-card__veil" aria-hidden="true" />
+                <span className="relative z-10 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/20 text-2xl backdrop-blur-sm" aria-hidden="true">{category.icon}</span>
+                <span className="relative z-10 flex min-h-8 max-w-full items-center justify-center text-center text-xs font-semibold leading-tight">{category.label}</span>
+                <span className="relative z-10 text-[0.65rem] text-white/75">{category.count} جملة</span>
               </button>
             ))}
           </div>
         )}
 
         {isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3">
             {[0, 1, 2, 3].map((index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-muted" />)}
           </div>
         ) : visiblePhrases.length === 0 ? (
@@ -339,12 +359,18 @@ function CommunicatePage() {
           </p>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {visiblePhrases.slice(0, visibleCount).map((phrase) => {
+            <div className="grid gap-3">
+              {visiblePhrases.slice(0, visibleCount).map((phrase, index) => {
                 const favorite = favoriteIds.includes(phrase.id);
                 return (
-                  <article key={phrase.id} className={`tile-surface flex items-stretch gap-2 ${cardSizeClass}`}>
-                    <span className="grid w-12 shrink-0 place-items-center text-3xl" aria-hidden="true">{phrase.icon}</span>
+                  <article
+                    key={phrase.id}
+                    className={`communicate-phrase-card tile-surface flex items-center gap-2 ${cardSizeClass}`}
+                    style={{ "--item-index": Math.min(index, 7) }}
+                  >
+                    <span className="communicate-phrase-icon grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-border/70 text-3xl" aria-hidden="true">
+                      {phrase.icon}
+                    </span>
                     <button
                       type="button"
                       onClick={() => selectPhrase(phrase)}
@@ -403,7 +429,7 @@ function CommunicatePage() {
       )}
 
       <p className="rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-        لمس الجملة أو تثبيت المؤشر عليها يؤكد الاختيار وينطقها. زر السماعة بجانبها ينطقها فقط دون إضافتها إلى شريط الجملة.
+        لمس الجملة أو تثبيت المؤشر عليها بحركة الرأس يؤكد الاختيار وينطقها فورًا. زر السماعة بجانبها ينطقها فقط دون إضافتها إلى شريط الجملة. «أعد النطق» يكرر الجملة، و«إيقاف» يوقف الصوت.
       </p>
     </div>
   );

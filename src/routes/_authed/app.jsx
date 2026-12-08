@@ -25,7 +25,7 @@ import { speak } from "@/lib/speak";
 import { useEyeControl } from "@/components/eye/EyeControlContext";
 
 export const Route = createFileRoute("/_authed/app")({
-  head: () => ({ meta: [{ title: "EVEMOVE — الرئيسية" }] }),
+  head: () => ({ meta: [{ title: "أصل — الرئيسية" }] }),
   component: HomePage,
 });
 

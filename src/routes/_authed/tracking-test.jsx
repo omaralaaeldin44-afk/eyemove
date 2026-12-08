@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useProfile } from "@/lib/useProfile";
 
 export const Route = createFileRoute("/_authed/tracking-test")({
-  head: () => ({ meta: [{ title: "EVEMOVE — اختبار التتبع" }] }),
+  head: () => ({ meta: [{ title: "أصل — اختبار التتبع" }] }),
   component: TrackingTestPage,
 });
 

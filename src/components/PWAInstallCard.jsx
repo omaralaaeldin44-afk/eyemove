@@ -39,14 +39,14 @@ export function PWAInstallCard() {
   };
 
   return (
-    <SettingCard title="تطبيق EVEMOVE" hint="ثبّت EVEMOVE على هاتفك للعمل بشكل أقرب إلى تطبيق محمول.">
+    <SettingCard title="تطبيق أصل" hint="ثبّت أصل على هاتفك للعمل بشكل أقرب إلى تطبيق محمول.">
       <div className="flex items-center gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
           {installed ? <Smartphone className="h-5 w-5" /> : <Download className="h-5 w-5" />}
         </span>
         <div className="min-w-0 flex-1">
           {installed ? (
-            <p className="text-sm font-medium">EVEMOVE مثبت حاليًا على الجهاز</p>
+            <p className="text-sm font-medium">أصل مثبت حاليًا على الجهاز</p>
           ) : prompt ? (
             <Button className="w-full" onClick={install}>تثبيت التطبيق</Button>
           ) : isIOS ? (

@@ -9,7 +9,7 @@ import { useProfile } from "@/lib/useProfile";
 import { say } from "@/lib/speak";
 
 export const Route = createFileRoute("/_authed/academy")({
-  head: () => ({ meta: [{ title: "EVEMOVE — أكاديمية التدريب" }] }),
+  head: () => ({ meta: [{ title: "أصل — أكاديمية التدريب" }] }),
   component: AcademyPage,
 });
 

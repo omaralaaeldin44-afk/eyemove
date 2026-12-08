@@ -1,4 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ResetPasswordPage } from "@/components/auth/ResetPasswordPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/reset-password")({ ssr: false, component: ResetPasswordPage });
+export const Route = createFileRoute("/reset-password")({
+  beforeLoad: () => {
+    throw redirect({ to: "/app" });
+  },
+});

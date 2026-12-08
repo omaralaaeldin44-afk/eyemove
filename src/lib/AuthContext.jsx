@@ -1,60 +1,15 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useMemo } from "react";
-import { currentUrl } from "@/lib/authReturnTo";
-
-const isBrowser = typeof window !== "undefined";
-
-/**
- * The visitor, resolved once per page load and cached in the router's QueryClient:
- * the login gate (src/components/auth/AuthGate.jsx) reads it with
- * `context.queryClient.ensureQueryData(authQuery)`, components with `useAuth()`.
- * Resolves to `{ user, error }`: an anonymous visitor (no token, or a 401/403) is `{ user: null, error: null }`.
- * Anything else, an outage (429, 503) or a request that never got an answer, rejects instead,
- * so it is never cached as "signed out" and the next read asks again.
- */
-export const authQuery = queryOptions({
-  queryKey: ["auth", "me"],
-  enabled: isBrowser,
-  queryFn: async () => {
-    const response = await fetch("/api/auth/me", { credentials: "include" });
-    if (!response.ok) throw new Error("تعذّر تحميل الجلسة");
-    const { user } = await response.json();
-    return { user: user ?? null, error: null };
-  },
-  staleTime: Infinity,
-  retry: false,
-});
+import { createContext, useContext } from "react";
 
 const AuthContext = createContext(null);
+const GUEST_USER = { id: "guest-local", full_name: "" };
 
-/**
- * Client-side session state. The server renders every page anonymously and the
- * query only runs in the browser after hydration, so the first client render
- * matches the server markup. Gate user-specific UI on `isLoadingAuth`.
- */
 export function AuthProvider({ children }) {
-  const queryClient = useQueryClient();
-  const { data, error, isPending } = useQuery(authQuery);
-
-  const value = useMemo(
-    () => ({
-      user: data?.user ?? null,
-      isAuthenticated: !!data?.user,
-      isLoadingAuth: isPending,
-      authError: data?.error ?? (error ? { type: "unknown", message: error.message ?? "Failed to load session" } : null),
-      refresh: () => queryClient.fetchQuery({ ...authQuery, staleTime: 0 }),
-      logout: async () => {
-        queryClient.setQueryData(authQuery.queryKey, { user: null, error: null });
-        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-        window.location.href = "/login";
-      },
-      navigateToLogin: () => {
-        window.location.href = `/login?returnTo=${encodeURIComponent(currentUrl())}`;
-      },
-    }),
-    [data, error, isPending, queryClient],
-  );
-
+  const value = {
+    user: GUEST_USER,
+    isAuthenticated: false,
+    isLoadingAuth: false,
+    authError: null,
+  };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

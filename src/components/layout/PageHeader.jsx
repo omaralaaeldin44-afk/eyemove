@@ -48,7 +48,7 @@ export function PageHeader({ title, subtitle, back = "/app", action }) {
             </button>
             <p className="mb-1 flex items-center gap-2 text-[0.68rem] font-semibold tracking-wide text-primary">
               <span className="h-1.5 w-1.5 rounded-full bg-brand shadow-[0_0_12px_hsl(var(--brand))]" />
-              EyeMove <span className="text-muted-foreground">/</span> تجربة مساعدة ذكية
+              أصل <span className="text-muted-foreground">/</span> تجربة مساعدة ذكية
             </p>
             <h1 className="text-[1.55rem] font-semibold leading-tight sm:text-3xl">{title}</h1>
             {subtitle && <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted-foreground">{subtitle}</p>}

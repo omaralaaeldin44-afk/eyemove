@@ -17,9 +17,9 @@ export const Route = createRootRoute({
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "EVEMOVE" },
-      { title: "EVEMOVE — التحكم بالهاتف بالعين والوجه" },
-      { name: "description", content: "EVEMOVE: مساعد ذكي يتيح استخدام الهاتف بدون لمس الشاشة بالعين وحركة الوجه." },
+      { name: "apple-mobile-web-app-title", content: "أصل" },
+      { title: "أصل — التحكم بالهاتف بالعين والوجه" },
+      { name: "description", content: "أصل: مساعد ذكي يتيح استخدام الهاتف بدون لمس الشاشة بالعين وحركة الوجه." },
     ],
     links: [
       { rel: "manifest", href: "/manifest.webmanifest" },

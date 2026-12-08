@@ -31,7 +31,6 @@ export const Route = createFileRoute("/api/videos")({
         const db = getDb(context);
         if (!db) return Response.json({ error: "قاعدة البيانات غير مهيأة" }, { status: 503 });
         const user = await getSessionUser(db, request);
-        if (!user) return Response.json({ error: "يجب تسجيل الدخول" }, { status: 401 });
 
         const result = await db.prepare(
           "SELECT id, title, description, video_url, thumbnail_url, category, created_at, updated_at FROM videos ORDER BY created_at DESC LIMIT 100",

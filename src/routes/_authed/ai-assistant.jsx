@@ -5,11 +5,12 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { LetterKeyboard } from "@/components/communicate/LetterKeyboard";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/lib/AuthContext";
 import { useProfile } from "@/lib/useProfile";
 import { say, stopSpeaking } from "@/lib/speak";
 
 export const Route = createFileRoute("/_authed/ai-assistant")({
-  head: () => ({ meta: [{ title: "EVEMOVE — المساعد الذكي" }] }),
+  head: () => ({ meta: [{ title: "أصل — المساعد الذكي" }] }),
   component: AiAssistantPage,
 });
 
@@ -21,6 +22,7 @@ const STARTERS = [
 ];
 
 function AiAssistantPage() {
+  const { isAuthenticated } = useAuth();
   const { profile } = useProfile();
   const [messages, setMessages] = useState([
     { role: "assistant", content: "أهلًا بك. اختر سؤالًا جاهزًا أو اكتب ما تريد، وسأجيبك بالعربية." },
@@ -41,6 +43,10 @@ function AiAssistantPage() {
   };
 
   const send = async (value = draft) => {
+    if (!isAuthenticated) {
+      setError("المساعد الذكي غير متاح في وضع الاستخدام كضيف.");
+      return;
+    }
     const content = value.trim();
     if (!content || loading) return;
     if (content.length > 500) {
@@ -93,7 +99,7 @@ function AiAssistantPage() {
             className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "assistant" ? "me-auto border border-border bg-card" : "ms-auto bg-primary text-primary-foreground"}`}
           >
             <p className="mb-1 text-[0.68rem] font-semibold opacity-75">
-              {message.role === "assistant" ? "مساعد EVEMOVE" : "أنت"}
+              {message.role === "assistant" ? "مساعد أصل" : "أنت"}
             </p>
             <p>{message.content}</p>
             {message.role === "assistant" && (

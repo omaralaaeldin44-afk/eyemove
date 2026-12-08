@@ -141,7 +141,7 @@ export function AppShell({ children }) {
               <Eye className="h-5 w-5" aria-hidden="true" />
             </span>
             <span>
-              <span className="block font-heading text-lg font-semibold leading-none">EVEMOVE</span>
+              <span className="block font-heading text-lg font-semibold leading-none">أصل</span>
               <span className="mt-1 block text-[0.7rem] text-muted-foreground">هاتفك بدون لمس</span>
             </span>
           </Link>

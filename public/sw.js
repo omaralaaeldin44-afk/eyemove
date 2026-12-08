@@ -1,5 +1,5 @@
-const CACHE_NAME = "eyemove-shell-v1";
-const APP_SHELL = ["/"];
+const CACHE_NAME = "eyemove-shell-v2";
+const APP_SHELL = ["/", "/app"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

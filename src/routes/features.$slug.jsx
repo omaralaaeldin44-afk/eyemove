@@ -14,7 +14,7 @@ export const Route = createFileRoute("/features/$slug")({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: `EyeMove — ${loaderData?.feature?.title ?? "ميزة"}` },
+      { title: `أصل — ${loaderData?.feature?.title ?? "ميزة"}` },
       { name: "description", content: loaderData?.feature?.summary ?? "" },
     ],
   }),

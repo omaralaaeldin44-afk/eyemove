@@ -6,7 +6,7 @@ const NAV = [
   { hash: "top", label: "الرئيسية" },
   { hash: "how", label: "كيف يعمل" },
   { hash: "control", label: "التحكم" },
-  { hash: "try", label: "تجربة EVEMOVE" },
+  { hash: "try", label: "تجربة أصل" },
   { hash: "help", label: "المساعدة" },
   { hash: "about", label: "حول المشروع" },
 ];
@@ -22,7 +22,7 @@ export function SiteHeader() {
             <Eye className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="leading-none">
-            <span className="block font-heading text-lg font-semibold">EVEMOVE</span>
+            <span className="block font-heading text-lg font-semibold">أصل</span>
             <span className="mt-1 block text-[0.7rem] text-muted-foreground">هاتفك بدون لمس</span>
           </span>
         </Link>

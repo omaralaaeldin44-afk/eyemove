@@ -1,20 +1,19 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LogOut, ScanFace, Volume2, VolumeX } from "lucide-react";
+import { ScanFace, Volume2, VolumeX } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ChoiceRow, SettingCard, SliderRow, ToggleRow } from "@/components/settings/SettingRows";
-import { useAuth } from "@/lib/AuthContext";
 import { useProfile } from "@/lib/useProfile";
 import { availableVoiceGenders, hasRecordedClip, primeVoices, say, speechStatus, stopSpeaking, subscribeSpeechStatus, unlockAudio } from "@/lib/speak";
 import { SPEECH_PROMPTS } from "@/lib/speech-clip-texts";
 import { PWAInstallCard } from "@/components/PWAInstallCard";
 
 export const Route = createFileRoute("/_authed/settings")({
-  head: () => ({ meta: [{ title: "EVEMOVE — الإعدادات" }] }),
+  head: () => ({ meta: [{ title: "أصل — الإعدادات" }] }),
   component: SettingsPage,
 });
 
@@ -44,7 +43,6 @@ const PHRASE_BUTTON_SIZES = [
 
 function SettingsPage() {
   const { profile, update } = useProfile();
-  const { user, logout } = useAuth();
   const [contact, setContact] = useState({ name: "", phone: "", message: "" });
   const [saved, setSaved] = useState(false);
   const [speechMessage, setSpeechMessage] = useState("");
@@ -247,14 +245,6 @@ function SettingsPage() {
         <span className="flex-1 text-sm font-semibold">اختبار الكاميرا وتتبع الوجه</span>
         <span className="text-xs text-muted-foreground">إحداثيات واتجاه حي</span>
       </Link>
-
-      <div className="pt-2">
-        <p className="mb-2 px-1 text-xs text-muted-foreground">{user?.email}</p>
-        <Button variant="outline" className="w-full" onClick={() => logout()}>
-          <LogOut className="me-2 h-4 w-4" aria-hidden="true" />
-          تسجيل الخروج
-        </Button>
-      </div>
     </div>
   );
 }

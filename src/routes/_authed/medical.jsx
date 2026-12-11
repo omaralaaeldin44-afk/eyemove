@@ -8,7 +8,7 @@ import { useProfile } from "@/lib/useProfile";
 import { speak } from "@/lib/speak";
 
 export const Route = createFileRoute("/_authed/medical")({
-  head: () => ({ meta: [{ title: "أصل — الوضع الطبي" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — الوضع الطبي" }] }),
   component: MedicalPage,
 });
 

@@ -86,7 +86,7 @@ export function Hero() {
                 hash="try"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-[1rem] font-semibold text-primary-foreground shadow-[0_18px_35px_-20px_hsl(var(--primary))] transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
               >
-                جرّب أصل
+                جرّب EyeMove
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </Link>
               <Link

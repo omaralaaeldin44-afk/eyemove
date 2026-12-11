@@ -18,7 +18,7 @@ import { stepChime, successChime } from "@/lib/sound";
 import { SPEECH_PROMPTS } from "@/lib/speech-clip-texts";
 
 export const Route = createFileRoute("/_authed/calibration")({
-  head: () => ({ meta: [{ title: "أصل — معايرة الرأس" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — معايرة الرأس" }] }),
   component: CalibrationPage,
 });
 

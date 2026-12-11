@@ -1,6 +1,6 @@
-# أصل
+# EyeMove
 
-أصل is a standalone TanStack Start application built with React 19 and plain JavaScript. It includes camera-based head tracking, Arabic communication and speech, games, training, AI chat, and a video library.
+EyeMove is a standalone TanStack Start application built with React 19 and plain JavaScript. It includes camera-based head tracking, Arabic communication and speech, games, training, AI chat, and a video library.
 
 ## Run locally
 
@@ -48,7 +48,7 @@ The Nitro Vercel preset writes the deployment output under `.vercel/output`. Imp
 
 ## PWA installation
 
-أصل includes a web app manifest and service worker. The installed app opens directly to `/app`. After deploying over HTTPS, install it from Chrome/Edge using the install prompt or the install card on the landing page and in Settings. On iOS Safari, use Share → Add to Home Screen. Camera and network-based services still require their normal browser permissions and an internet connection.
+EyeMove includes a web app manifest and service worker. The installed app opens directly to `/app`. After deploying over HTTPS, install it from Chrome/Edge using the install prompt or the install card on the landing page and in Settings. On iOS Safari, use Share → Add to Home Screen. Camera and network-based services still require their normal browser permissions and an internet connection.
 
 ## Head tracking and accessibility
 

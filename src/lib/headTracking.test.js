@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mapHeadToScreen } from "./headTracking.js";
+import { getClickMethods, mapHeadToScreen, smoothCursorPoint } from "./headTracking.js";
 
 const points = {
   center: { x: 0.5, y: 0.5 },
@@ -29,4 +29,22 @@ test("keeps the pointer centered until all calibration directions are valid", ()
   });
 
   assert.deepEqual(result, { x: 0.5, y: 0.5 });
+});
+
+test("cursor speed adjusts response while keeping the pointer within the screen", () => {
+  const current = { x: 0.5, y: 0.5 };
+  const target = { x: 0.9, y: 0.1 };
+  const slow = smoothCursorPoint(current, target, 1 / 24, 0.5);
+  const fast = smoothCursorPoint(current, target, 1 / 24, 2.5);
+
+  assert.ok(slow.x > current.x && slow.x < fast.x);
+  assert.ok(slow.y < current.y && slow.y > fast.y);
+  assert.ok(fast.x <= 0.99 && fast.y >= 0.01);
+});
+
+test("control modes enable the matching click methods", () => {
+  assert.deepEqual(getClickMethods("eye"), { dwell: false, blink: true });
+  assert.deepEqual(getClickMethods("face"), { dwell: true, blink: false });
+  assert.deepEqual(getClickMethods("mixed"), { dwell: true, blink: true });
+  assert.deepEqual(getClickMethods("unknown"), { dwell: true, blink: true });
 });

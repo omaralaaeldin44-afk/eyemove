@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/control")({
   validateSearch: (search) => ({ start: search.start === "1" || search.start === 1 ? 1 : undefined }),
-  head: () => ({ meta: [{ title: "أصل — التحكم بدون لمس" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — التحكم بدون لمس" }] }),
   component: ControlPage,
 });
 

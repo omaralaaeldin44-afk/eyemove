@@ -3,6 +3,7 @@ import { useHeadTracker } from "@/components/eye/useHeadTracker";
 import { useProfile } from "@/lib/useProfile";
 import { isCalibrated } from "@/lib/eyeCalibration";
 import { cn } from "@/lib/utils";
+import { getClickMethods } from "@/lib/headTracking";
 
 const EyeControlContext = createContext(null);
 
@@ -39,6 +40,7 @@ const STILL_SPEED = 7;
 export function EyeControlProvider({ children }) {
   const { profile } = useProfile();
   const dwellMs = profile?.dwell_ms ?? 2000;
+  const clickMethods = getClickMethods(profile?.control_mode);
   const [active, setActive] = useState(false);
   const [flash, setFlash] = useState(0);
   const [calibrated, setCalibrated] = useState(false);
@@ -53,6 +55,7 @@ export function EyeControlProvider({ children }) {
   const tracker = useHeadTracker({
     enabled: active,
     gain: profile?.sensitivity ?? 1,
+    cursorSpeed: profile?.cursor_speed ?? 1,
     smoothing: profile?.head_smoothing ?? 0.7,
     invertX: !!profile?.invert_x,
     deviceId: profile?.camera_device_id ?? "",
@@ -67,7 +70,7 @@ export function EyeControlProvider({ children }) {
   }, []);
 
   blinkRef.current = () => {
-    if (!active || !trackingReady || !profile?.blink_click) return;
+    if (!active || !trackingReady || !profile?.blink_click || !clickMethods.blink) return;
     const el = targetAt(pointRef.current.x, pointRef.current.y);
     if (!el) return;
     el.click();
@@ -134,7 +137,7 @@ export function EyeControlProvider({ children }) {
       engine.px = px;
       engine.py = py;
 
-      if (engine.el && inside && engine.consumed !== engine.el && ts > engine.cooldown) {
+      if (clickMethods.dwell && engine.el && inside && engine.consumed !== engine.el && ts > engine.cooldown) {
         // العد يتقدم فقط أثناء ثبات المؤشر، ويتقهقر عند الاهتزاز
         engine.elapsed = moved < STILL_SPEED ? engine.elapsed + 16 : Math.max(0, engine.elapsed - 8);
         if (engine.elapsed >= dwellMs) {
@@ -156,7 +159,7 @@ export function EyeControlProvider({ children }) {
       clearTarget();
       paintRing(0);
     };
-  }, [active, dwellMs, status, trackingReady, targetAt]);
+  }, [active, dwellMs, status, trackingReady, targetAt, clickMethods.dwell]);
 
   const value = {
     active,

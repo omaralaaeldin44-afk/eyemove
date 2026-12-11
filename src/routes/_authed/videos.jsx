@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authed/videos")({
-  head: () => ({ meta: [{ title: "أصل — مركز الفيديوهات" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — مركز الفيديوهات" }] }),
   component: VideosPage,
 });
 

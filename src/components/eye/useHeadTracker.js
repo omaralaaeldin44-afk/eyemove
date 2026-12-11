@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OneEuro } from "@/components/eye/motion";
-import { extractHeadFeatures, mapHeadToScreen } from "@/lib/headTracking";
+import { extractHeadFeatures, mapHeadToScreen, smoothCursorPoint } from "@/lib/headTracking";
 import { loadCalibration } from "@/lib/eyeCalibration";
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/face_landmarker.task`;
@@ -30,6 +30,7 @@ function cameraError(err) {
 export function useHeadTracker({
   enabled,
   gain = 1,
+  cursorSpeed = 1,
   smoothing = 0.7,
   invertX = false,
   deviceId = "",
@@ -43,12 +44,14 @@ export function useHeadTracker({
   const calibrationRef = useRef(null);
   const resetFilterRef = useRef(null);
   const gainRef = useRef(gain);
+  const cursorSpeedRef = useRef(cursorSpeed);
   const smoothingRef = useRef(smoothing);
   const invertRef = useRef(invertX);
   const blinkRef = useRef(onBlink);
   const sampleRef = useRef(onSample);
 
   gainRef.current = gain;
+  cursorSpeedRef.current = cursorSpeed;
   smoothingRef.current = smoothing;
   invertRef.current = invertX;
   blinkRef.current = onBlink;
@@ -180,7 +183,8 @@ export function useHeadTracker({
         state.lastFeature = filtered;
 
         const calibration = calibrationRef.current;
-        const nextPoint = mapHeadToScreen(filtered, calibration, gainRef.current || 1, invertRef.current);
+        const targetPoint = mapHeadToScreen(filtered, calibration, gainRef.current || 1, invertRef.current);
+        const nextPoint = smoothCursorPoint(pointRef.current, targetPoint, dt, cursorSpeedRef.current);
         pointRef.current = nextPoint;
         landmarksRef.current = {
           nose: features.nose,

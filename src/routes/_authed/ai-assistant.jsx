@@ -10,7 +10,7 @@ import { useProfile } from "@/lib/useProfile";
 import { say, stopSpeaking } from "@/lib/speak";
 
 export const Route = createFileRoute("/_authed/ai-assistant")({
-  head: () => ({ meta: [{ title: "أصل — المساعد الذكي" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — المساعد الذكي" }] }),
   component: AiAssistantPage,
 });
 
@@ -99,7 +99,7 @@ function AiAssistantPage() {
             className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "assistant" ? "me-auto border border-border bg-card" : "ms-auto bg-primary text-primary-foreground"}`}
           >
             <p className="mb-1 text-[0.68rem] font-semibold opacity-75">
-              {message.role === "assistant" ? "مساعد أصل" : "أنت"}
+              {message.role === "assistant" ? "مساعد EyeMove" : "أنت"}
             </p>
             <p>{message.content}</p>
             {message.role === "assistant" && (

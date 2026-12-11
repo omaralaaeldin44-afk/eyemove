@@ -7,7 +7,7 @@ import { useLearningProgress } from "@/lib/useLearningProgress";
 import { createImageQuestionRound, IMAGE_QUESTION_BANK, IMAGE_QUESTION_COUNTS } from "@/lib/gameQuestionBank";
 
 export const Route = createFileRoute("/_authed/games")({
-  head: () => ({ meta: [{ title: "أصل — مركز الألعاب" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — مركز الألعاب" }] }),
   component: GamesPage,
 });
 

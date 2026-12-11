@@ -4,7 +4,7 @@ import { ArrowLeft, Eye } from "lucide-react";
 const SITE_LINKS = [
   { hash: "how", label: "كيف يعمل" },
   { hash: "control", label: "طرق التحكم" },
-  { hash: "try", label: "تجربة أصل" },
+  { hash: "try", label: "تجربة EyeMove" },
   { hash: "privacy", label: "الخصوصية" },
 ];
 
@@ -25,7 +25,7 @@ export function SiteFooter() {
               <Eye className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="leading-none">
-              <span className="block font-heading text-lg font-semibold">أصل</span>
+              <span className="block font-heading text-lg font-semibold">EyeMove</span>
               <span className="mt-1 block text-[0.7rem] text-muted-foreground">هاتفك بدون لمس</span>
             </span>
           </div>
@@ -77,7 +77,7 @@ export function SiteFooter() {
 
       <div className="border-t border-border/60 py-6">
         <p className="mx-auto max-w-6xl px-4 text-center text-[0.78rem] text-muted-foreground sm:px-6">
-          © 2026 أصل — تقنية مساعدة للتحكم بالهاتف بدون لمس.
+          © 2026 EyeMove — تقنية مساعدة للتحكم بالهاتف بدون لمس.
         </p>
       </div>
     </footer>

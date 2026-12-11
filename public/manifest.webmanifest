@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "أصل",
-  "short_name": "أصل",
+  "name": "EyeMove",
+  "short_name": "EyeMove",
   "description": "تحكم في الهاتف بالعين وحركة الوجه والرأس.",
   "lang": "ar",
   "dir": "rtl",

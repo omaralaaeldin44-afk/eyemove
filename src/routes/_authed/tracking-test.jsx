@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useProfile } from "@/lib/useProfile";
 
 export const Route = createFileRoute("/_authed/tracking-test")({
-  head: () => ({ meta: [{ title: "أصل — اختبار التتبع" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — اختبار التتبع" }] }),
   component: TrackingTestPage,
 });
 
@@ -33,6 +33,7 @@ function TrackingTestPage() {
   const tracker = useHeadTracker({
     enabled: true,
     gain: profile?.sensitivity ?? 1,
+    cursorSpeed: profile?.cursor_speed ?? 1,
     smoothing: profile?.head_smoothing ?? 0.7,
     invertX: !!profile?.invert_x,
     deviceId: profile?.camera_device_id ?? "",

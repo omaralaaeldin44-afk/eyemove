@@ -13,7 +13,7 @@ import { SPEECH_PROMPTS } from "@/lib/speech-clip-texts";
 import { PWAInstallCard } from "@/components/PWAInstallCard";
 
 export const Route = createFileRoute("/_authed/settings")({
-  head: () => ({ meta: [{ title: "أصل — الإعدادات" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — الإعدادات" }] }),
   component: SettingsPage,
 });
 
@@ -101,11 +101,14 @@ function SettingsPage() {
 
       <SettingCard title="وضع التحكم" hint="اختر ما تستطيع استخدامه بسهولة أكبر.">
         <ChoiceRow options={MODES} value={profile?.control_mode} onChange={(value) => update({ control_mode: value })} />
+        <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
+          «بالوجه» يستخدم تثبيت النظر للنقر، «بالعين» يستخدم الرمش عند تفعيله، و«مختلط» يدعم الطريقتين.
+        </p>
       </SettingCard>
 
       <SettingCard title="المؤشر وتثبيت النظر">
         <SliderRow
-          label="سرعة المؤشر"
+          label="حساسية حركة الرأس"
           value={profile?.sensitivity ?? 1}
           min={0.5}
           max={2.5}
@@ -113,6 +116,18 @@ function SettingsPage() {
           format={(v) => `${Number(v).toFixed(1)}×`}
           onCommit={(value) => update({ sensitivity: Number(value.toFixed(2)) })}
         />
+        <SliderRow
+          label="سرعة استجابة المؤشر"
+          value={profile?.cursor_speed ?? 1}
+          min={0.5}
+          max={2.5}
+          step={0.1}
+          format={(v) => `${Number(v).toFixed(1)}×`}
+          onCommit={(value) => update({ cursor_speed: Number(value.toFixed(2)) })}
+        />
+        <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
+          الحساسية تحدد مدى انتقال المؤشر مع حركة الرأس، والسرعة تحدد سرعة استجابته. يعمل المؤشر داخل صفحات EyeMove فقط؛ لا يسمح المتصفح بتحريك مؤشر النظام أو التحكم في تطبيقات أخرى.
+        </p>
         <SliderRow
           label="مدة تثبيت النظر"
           value={profile?.dwell_ms ?? 2000}

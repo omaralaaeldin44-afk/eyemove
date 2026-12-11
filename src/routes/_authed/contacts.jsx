@@ -26,7 +26,7 @@ import {
 import { useOwned } from "@/lib/useOwned";
 
 export const Route = createFileRoute("/_authed/contacts")({
-  head: () => ({ meta: [{ title: "أصل — جهات الاتصال" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — جهات الاتصال" }] }),
   component: ContactsPage,
 });
 

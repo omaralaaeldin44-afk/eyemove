@@ -50,7 +50,7 @@ function writeStoredIds(key, ids) {
 }
 
 export const Route = createFileRoute("/_authed/communicate")({
-  head: () => ({ meta: [{ title: "أصل — التواصل" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — التواصل" }] }),
   component: CommunicatePage,
 });
 

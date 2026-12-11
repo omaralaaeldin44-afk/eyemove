@@ -10,7 +10,7 @@ import { SHORTCUT_SEED } from "@/lib/defaults";
 import { useOwned } from "@/lib/useOwned";
 
 export const Route = createFileRoute("/_authed/apps")({
-  head: () => ({ meta: [{ title: "أصل — التطبيقات" }] }),
+  head: () => ({ meta: [{ title: "EyeMove — التطبيقات" }] }),
   component: AppsPage,
 });
 

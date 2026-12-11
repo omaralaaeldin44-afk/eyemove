@@ -66,7 +66,7 @@ export function AppsShowcase() {
 
         <Reveal>
           <p className="mx-auto mt-8 max-w-2xl text-center text-[0.85rem] leading-relaxed text-muted-foreground">
-            كل تطبيق من هذه التطبيقات يعمل داخل أصل بأزرار كبيرة، ويمكنك تجربة الاختيار بتثبيت النظر في قسم
+            كل تطبيق من هذه التطبيقات يعمل داخل EyeMove بأزرار كبيرة، ويمكنك تجربة الاختيار بتثبيت النظر في قسم
             «جرّب بنفسك» أعلى الصفحة.
           </p>
         </Reveal>

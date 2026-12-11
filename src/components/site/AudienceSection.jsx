@@ -19,7 +19,7 @@ export function AudienceSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           eyebrow="مناسب لمن؟"
-          title="لمن صُمم أصل"
+          title="لمن صُمم EyeMove"
           description="لمن يحتاج إلى طريقة أسهل وأكثر أمانًا لاستخدام الهاتف، مع الحفاظ على استقلاليته اليومية. اضغط على أي فئة لمعرفة كيف تبدأ."
         />
 

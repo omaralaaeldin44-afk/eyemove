@@ -78,6 +78,23 @@ export function mapHeadToScreen(features, calibration, sensitivity = 1, invertX 
   return { x: invertX ? 1 - x : x, y };
 }
 
+export function smoothCursorPoint(current, target, deltaSeconds, speed = 1) {
+  const dt = Math.min(0.2, Math.max(0, deltaSeconds));
+  const response = 1 - Math.exp(-dt * 80 * clamp(speed, 0.5, 2.5));
+  return {
+    x: clamp(current.x + (target.x - current.x) * response, 0.01, 0.99),
+    y: clamp(current.y + (target.y - current.y) * response, 0.01, 0.99),
+  };
+}
+
+export function getClickMethods(controlMode) {
+  const mode = ["eye", "face", "mixed"].includes(controlMode) ? controlMode : "mixed";
+  return {
+    dwell: mode !== "eye",
+    blink: mode !== "face",
+  };
+}
+
 export function averageHeadFeatures(samples) {
   if (!samples.length) return null;
   return samples.reduce((average, sample) => ({

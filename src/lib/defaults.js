@@ -4,6 +4,7 @@ export const DEFAULT_PROFILE = {
   control_mode: "mixed",
   dwell_ms: 2000,
   sensitivity: 1,
+  cursor_speed: 1,
   blink_click: false,
   confirm_safety: true,
   invert_x: false,

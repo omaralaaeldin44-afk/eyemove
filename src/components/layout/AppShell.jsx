@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Brain, Eye, Film, Gamepad2, GraduationCap, Home, MessageCircle, Settings } from "lucide-react";
+import { Eye, Film, Gamepad2, GraduationCap, Home, MessageCircle, Settings } from "lucide-react";
 import { EyeControlProvider, useEyeControl } from "@/components/eye/EyeControlContext";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
 import { TEXT_SCALE_PX } from "@/lib/defaults";
@@ -13,7 +13,6 @@ const NAV = [
   { to: "/control", label: "التحكم", icon: Eye },
   { to: "/communicate", label: "تواصل", icon: MessageCircle },
   { to: "/academy", label: "التدريب", icon: GraduationCap },
-  { to: "/ai-assistant", label: "الذكاء الاصطناعي", icon: Brain },
   { to: "/games", label: "الألعاب", icon: Gamepad2 },
   { to: "/videos", label: "الفيديوهات", icon: Film },
   { to: "/settings", label: "الإعدادات", icon: Settings },

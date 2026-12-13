@@ -19,7 +19,7 @@ export const Route = createRootRoute({
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "EyeMove" },
       { title: "EyeMove — التحكم بالهاتف بالعين والوجه" },
-      { name: "description", content: "EyeMove: مساعد ذكي يتيح استخدام الهاتف بدون لمس الشاشة بالعين وحركة الوجه." },
+      { name: "description", content: "EyeMove يتيح استخدام الهاتف دون لمس الشاشة، عبر حركة الرأس والعين." },
     ],
     links: [
       { rel: "manifest", href: "/manifest.webmanifest" },

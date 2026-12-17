@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   CornerUpLeft,
   Eye,
@@ -30,14 +32,16 @@ function ActionButton({ icon: Icon, label, onClick, tone = "default" }) {
   return (
     <button
       type="button"
+      aria-label={label}
+      title={label}
       onClick={onClick}
       className={cn(
-        "tile-surface flex min-h-[7rem] flex-col items-center justify-center gap-2.5 px-3 py-4 text-center transition-transform active:scale-[0.98]",
+        "tile-surface grid min-h-20 place-items-center rounded-2xl p-4 transition-transform active:scale-[0.96]",
         tone === "alert" && "border-destructive/30 bg-destructive/[0.05] text-destructive",
       )}
     >
-      <Icon className="h-7 w-7" aria-hidden="true" />
-      <span className="text-[0.95rem] font-semibold leading-tight">{label}</span>
+      <Icon className="h-8 w-8" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
     </button>
   );
 }
@@ -46,7 +50,6 @@ function ControlPage() {
   const eye = useEyeControl();
   const navigate = useNavigate();
   const { profile } = useProfile();
-  const dwell = ((profile?.dwell_ms ?? 2000) / 1000).toFixed(1);
   const { start } = Route.useSearch();
   const autoStarted = useRef(false);
 
@@ -72,44 +75,39 @@ function ControlPage() {
     }
   }, [start, eye.enable, navigate]);
 
-  const scroll = (dir) => window.scrollBy({ top: dir * Math.round(window.innerHeight * 0.65), behavior: "smooth" });
-
   return (
     <div>
       <PageHeader
         title="التحكم بدون لمس"
-        subtitle="حرّك رأسك ببطء لتحريك المؤشر، وأبقِ نظرك على الزر حتى يكتمل الدائرة."
+        subtitle="حرّك رأسك وثبّت نظرك للاختيار."
       />
 
       <button
         type="button"
+        aria-label={
+          eye.active
+            ? "إيقاف التحكم"
+            : eye.calibrated
+              ? "تشغيل التحكم"
+              : "معايرة التحكم"
+        }
+        title={eye.active ? "إيقاف التحكم" : eye.calibrated ? "تشغيل التحكم" : "معايرة التحكم"}
+        aria-pressed={eye.active}
         onClick={toggleControl}
         className={cn(
-          "flex w-full items-center justify-between gap-4 rounded-[1.4rem] p-5 text-start transition-colors",
-          eye.active ? "bg-primary text-primary-foreground" : "bg-[#0c2b2b] text-[#eafaf7]",
+          "mx-auto grid h-20 w-20 place-items-center rounded-3xl border transition-colors active:scale-95",
+          eye.active
+            ? "border-primary/50 bg-primary text-primary-foreground shadow-lg shadow-primary/20"
+            : "border-primary/30 bg-[#0c2b2b] text-[#5eead4]",
         )}
       >
-        <span>
-          <span className="flex items-center gap-2 text-[1.05rem] font-semibold">
-            {eye.active ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
-            {eye.active ? "إيقاف المساعدة بالرأس" : eye.calibrated ? "تشغيل المساعدة بالرأس" : "معايرة التحكم بالرأس أولًا"}
-          </span>
-          <span className="mt-1.5 block text-xs leading-relaxed opacity-80">
-            {eye.active
-              ? `المؤشر يعمل — تثبيت النظر ${dwell} ثانية للاختيار`
-              : eye.calibrated
-                ? "اسمح بالكاميرا أول مرة، ثم حرّك رأسك وثبّت فوق الخيار لاختياره."
-                : "المعايرة مطلوبة لضبط حركة المؤشر حسب رأسك قبل بدء التحكم."}
-          </span>
-        </span>
-        <span
-          className={cn(
-            "grid h-12 w-12 shrink-0 place-items-center rounded-full",
-            eye.active ? "bg-white/20" : "bg-[#5eead4] text-[#062a2a]",
-          )}
-        >
-          <Eye className="h-6 w-6" aria-hidden="true" />
-        </span>
+        {eye.active ? (
+          <EyeOff className="h-9 w-9" aria-hidden="true" />
+        ) : eye.calibrated ? (
+          <Eye className="h-9 w-9" aria-hidden="true" />
+        ) : (
+          <ScanFace className="h-9 w-9" aria-hidden="true" />
+        )}
       </button>
 
       {eye.error && (
@@ -131,43 +129,47 @@ function ControlPage() {
               />
               {eye.status === "live"
                 ? eye.trackingReady
-                  ? "الكاميرا تعمل والتتبع نشط"
+                  ? "التتبع جاهز"
                   : eye.signalLost
-                    ? "الكاميرا تعمل لكن لا نرى وجهك — تأكد من الإضاءة"
-                    : "الكاميرا تعمل — ثبّت وجهك داخل الإطار"
+                    ? "الوجه غير واضح"
+                    : "ثبّت وجهك أمام الكاميرا"
                 : eye.status === "error"
-                  ? "الكاميرا متوقفة — أوقف التحكم ثم أعد تشغيله للمحاولة مرة أخرى"
-                  : "جارٍ تشغيل الكاميرا..."}
+                  ? "الكاميرا متوقفة"
+                  : "جارٍ الاتصال"}
             </span>
             <span className="flex items-center gap-2">
               <Link
                 to="/calibration"
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground"
+                aria-label="إعادة المعايرة"
+                title="إعادة المعايرة"
+                className="grid h-11 w-11 place-items-center rounded-full border border-border text-foreground"
               >
-                <ScanFace className="h-3.5 w-3.5" aria-hidden="true" />
-                إعادة المعايرة
+                <ScanFace className="h-5 w-5" aria-hidden="true" />
               </Link>
               <button
                 type="button"
+                aria-label="توسيط المؤشر"
+                title="توسيط المؤشر"
                 onClick={eye.recenter}
-                className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground"
+                className="grid h-11 w-11 place-items-center rounded-full bg-secondary text-secondary-foreground"
               >
-                <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
-                توسيط المؤشر
+                <LocateFixed className="h-5 w-5" aria-hidden="true" />
               </button>
             </span>
           </div>
           {!eye.calibrated && (
             <p className="mt-2 text-[0.72rem] leading-relaxed text-muted-foreground">
-              لم تُجرَ معايرة على هذا الجهاز بعد — المعايرة تجعل حركة المؤشر تطابق اتجاه نظرك على الشاشة.
+              المعايرة مطلوبة لضبط حركة المؤشر.
             </p>
           )}
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <ActionButton icon={ArrowUp} label="تمرير لأعلى" onClick={() => scroll(-1)} />
-        <ActionButton icon={ArrowDown} label="تمرير لأسفل" onClick={() => scroll(1)} />
+      <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4">
+        <ActionButton icon={ArrowUp} label="أعلى" onClick={() => eye.scrollByDirection("up")} />
+        <ActionButton icon={ArrowDown} label="أسفل" onClick={() => eye.scrollByDirection("down")} />
+        <ActionButton icon={ArrowLeft} label="يسار" onClick={() => eye.scrollByDirection("left")} />
+        <ActionButton icon={ArrowRight} label="يمين" onClick={() => eye.scrollByDirection("right")} />
         <ActionButton icon={CornerUpLeft} label="الشاشة السابقة" onClick={() => window.history.back()} />
         <ActionButton icon={Home} label="الشاشة الرئيسية" onClick={() => navigate({ to: "/app" })} />
         <ActionButton
@@ -184,15 +186,16 @@ function ControlPage() {
 
       <button
         type="button"
+        aria-label="مساعدة عاجلة"
+        title="مساعدة عاجلة"
         onClick={() => navigate({ to: "/emergency" })}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-[1.3rem] border border-destructive/30 bg-destructive/[0.06] px-4 py-4 text-[1rem] font-semibold text-destructive transition-transform active:scale-[0.99]"
+        className="mt-3 grid h-16 w-full place-items-center rounded-[1.3rem] border border-destructive/30 bg-destructive/[0.06] text-destructive transition-transform active:scale-[0.99]"
       >
-        <LifeBuoy className="h-5 w-5" aria-hidden="true" />
-        أنا بحاجة لمساعدة عاجلة
+        <LifeBuoy className="h-7 w-7" aria-hidden="true" />
       </button>
 
       <p className="mt-5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-[0.72rem] leading-relaxed text-muted-foreground">
-        كل الأزرار في التطبيق تعمل بتثبيت النظر. لتغيير مدة التثبيت أو حساسية الحركة، افتح الإعدادات.
+        ثبّت نظرك للاختيار · الإعدادات للتخصيص
       </p>
     </div>
   );

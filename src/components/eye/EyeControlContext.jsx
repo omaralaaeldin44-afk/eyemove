@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Move } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Hand, Move } from "lucide-react";
 import { useHeadTracker } from "@/components/eye/useHeadTracker";
 import { useProfile } from "@/lib/useProfile";
 import { isCalibrated } from "@/lib/eyeCalibration";
@@ -37,6 +37,42 @@ const TARGET_SELECTOR = [
 const EDGE_INSET = 5;
 // سرعة قصوى (بكسل/إطار) يُعتبر بعدها المؤشر غير مستقر فيتوقف عدّ التثبيت.
 const STILL_SPEED = 7;
+
+function findHorizontalScroller(x, y) {
+  let element = document.elementFromPoint(x * window.innerWidth, y * window.innerHeight);
+  while (element && element !== document.body) {
+    const overflowX = window.getComputedStyle(element).overflowX;
+    if (
+      element.scrollWidth > element.clientWidth + 2
+      && ["auto", "scroll", "hidden", "overlay"].includes(overflowX)
+    ) return element;
+    element = element.parentElement;
+  }
+  const root = document.scrollingElement;
+  return root && root.scrollWidth > root.clientWidth + 2 ? root : null;
+}
+
+function DirectionButton({ icon: Icon, label, onClick, pressed, tone = "primary" }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        "grid h-16 w-16 place-items-center rounded-2xl border text-[#5eead4] shadow-lg backdrop-blur-md transition active:scale-95",
+        pressed && tone === "primary"
+          ? "border-primary/60 bg-primary text-primary-foreground"
+          : pressed && tone === "amber"
+            ? "border-amber-300/50 bg-amber-950/95 text-amber-100"
+            : "border-primary/30 bg-[#0c2b2b]/95 hover:border-primary/70 hover:bg-[#123b3b]",
+      )}
+    >
+      <Icon className="h-8 w-8" aria-hidden="true" />
+    </button>
+  );
+}
 
 /**
  * محرك التحكم الواحد لكل التطبيق: المؤشر + تثبيت النظر + الرمش.
@@ -84,6 +120,25 @@ export function EyeControlProvider({ children }) {
   const targetAt = useCallback((x, y) => {
     const el = document.elementFromPoint(x * window.innerWidth, y * window.innerHeight);
     return el?.closest(TARGET_SELECTOR) ?? null;
+  }, []);
+
+  const scrollByDirection = useCallback((direction) => {
+    if (direction === "up" || direction === "down") {
+      window.scrollBy({
+        top: (direction === "up" ? -1 : 1) * Math.round(window.innerHeight * 0.6),
+        behavior: "smooth",
+      });
+      return;
+    }
+
+    const scroller = findHorizontalScroller(pointRef.current.x, pointRef.current.y);
+    if (!scroller) return;
+    const rtl = window.getComputedStyle(scroller).direction === "rtl";
+    const directionSign = direction === "right" ? 1 : -1;
+    scroller.scrollBy({
+      left: directionSign * Math.round(window.innerWidth * 0.6) * (rtl ? -1 : 1),
+      behavior: "smooth",
+    });
   }, []);
 
   const dispatchPointer = useCallback((type, target, x, y, buttons) => {
@@ -204,10 +259,20 @@ export function EyeControlProvider({ children }) {
 
       if (scrollMode) {
         clearTarget();
-        const offset = y - 0.5;
-        const intensity = Math.max(0, Math.abs(offset) - 0.08);
-        const velocity = Math.sign(offset) * intensity * 1800;
-        if (velocity) window.scrollBy({ top: velocity * deltaMs / 1000, behavior: "instant" });
+        const xOffset = x - 0.5;
+        const yOffset = y - 0.5;
+        const xIntensity = Math.max(0, Math.abs(xOffset) - 0.08);
+        const yIntensity = Math.max(0, Math.abs(yOffset) - 0.08);
+        const xVelocity = Math.sign(xOffset) * xIntensity * 1800;
+        const yVelocity = Math.sign(yOffset) * yIntensity * 1800;
+        if (yVelocity) window.scrollBy({ top: yVelocity * deltaMs / 1000, behavior: "instant" });
+        if (xVelocity) {
+          const scroller = findHorizontalScroller(x, y);
+          if (scroller) {
+            const rtl = window.getComputedStyle(scroller).direction === "rtl";
+            scroller.scrollBy({ left: xVelocity * deltaMs / 1000 * (rtl ? -1 : 1), behavior: "instant" });
+          }
+        }
         engine.px = px;
         engine.py = py;
         paintRing(0);
@@ -302,6 +367,7 @@ export function EyeControlProvider({ children }) {
     calibrated,
     scrollMode,
     toggleScrollMode: toggleScrollMode,
+    scrollByDirection,
     dragging: dragMode,
     toggleDragMode,
     videoRef,
@@ -314,60 +380,36 @@ export function EyeControlProvider({ children }) {
       {children}
 
       {active && (
-        <div className="pointer-events-auto fixed bottom-24 start-3 z-[68] flex w-[min(15.625rem,calc(100vw-1.5rem))] flex-col gap-2 sm:bottom-6 sm:start-6">
-          <button
-            type="button"
-            aria-pressed={scrollMode}
-            aria-label={scrollMode ? "إيقاف تمرير الشاشة بالرأس" : "تشغيل تمرير الشاشة بالرأس"}
-            onClick={toggleScrollMode}
-            className={cn(
-              "flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border px-4 py-3 text-start text-xs font-semibold shadow-lg backdrop-blur-md transition-colors",
-              scrollMode
-                ? "border-primary/60 bg-primary text-primary-foreground"
-                : "border-primary/30 bg-[#0c2b2b]/95 text-[#eafaf7] hover:border-primary/60",
-            )}
-          >
-            <Move className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{scrollMode ? "تمرير بالرأس نشط — ارمش للإيقاف" : "تشغيل تمرير الشاشة بالرأس"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.scrollBy({ top: -Math.round(window.innerHeight * 0.6), behavior: "smooth" })}
-            className="flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border border-primary/30 bg-[#0c2b2b]/95 px-4 py-3 text-start text-xs font-semibold text-[#eafaf7] shadow-[0_0_24px_rgba(94,234,212,0.12)] backdrop-blur-md transition-colors hover:border-primary/60 hover:bg-[#123b3b]"
-          >
-            <ArrowUp className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-            <span>تمرير لأعلى</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.scrollBy({ top: Math.round(window.innerHeight * 0.6), behavior: "smooth" })}
-            className="flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border border-primary/30 bg-[#0c2b2b]/95 px-4 py-3 text-start text-xs font-semibold text-[#eafaf7] shadow-[0_0_24px_rgba(94,234,212,0.12)] backdrop-blur-md transition-colors hover:border-primary/60 hover:bg-[#123b3b]"
-          >
-            <ArrowDown className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-            <span>تمرير لأسفل</span>
-          </button>
-          <button
-            type="button"
-            data-eye-drag-toggle
-            aria-pressed={dragMode}
-            aria-label={dragging ? "إيقاف السحب والإفلات" : dragMode ? "إلغاء وضع السحب" : "بدء السحب والإفلات"}
-            onClick={toggleDragMode}
-            className={cn(
-              "flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border px-4 py-3 text-start text-xs font-semibold shadow-lg backdrop-blur-md transition-colors",
-              dragMode
-                ? "border-amber-300/50 bg-amber-950/95 text-amber-100"
-                : "border-primary/30 bg-[#0c2b2b]/95 text-[#eafaf7] hover:border-primary/60",
-            )}
-          >
-            <Move className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-            <span>
-              {dragging
-                ? "السحب نشط — ارمش للإفلات"
-                : dragMode
-                  ? "انظر إلى العنصر لبدء سحبه"
-                  : "بدء السحب والإفلات"}
-            </span>
-          </button>
+        <div
+          role="group"
+          aria-label="اتجاهات الشاشة"
+          className="pointer-events-auto fixed bottom-24 start-3 z-[68] rounded-3xl border border-primary/20 bg-[#071b25]/75 p-2 shadow-2xl backdrop-blur-md sm:bottom-6 sm:start-6"
+        >
+          <div dir="ltr" className="grid grid-cols-3 gap-2">
+            <span aria-hidden="true" className="h-16 w-16" />
+            <DirectionButton icon={ArrowUp} label="أعلى" onClick={() => scrollByDirection("up")} />
+            <span aria-hidden="true" className="h-16 w-16" />
+            <DirectionButton icon={ArrowLeft} label="يسار" onClick={() => scrollByDirection("left")} />
+            <DirectionButton
+              icon={Move}
+              label="تحكم شامل بالاتجاهات"
+              onClick={toggleScrollMode}
+              pressed={scrollMode}
+            />
+            <DirectionButton icon={ArrowRight} label="يمين" onClick={() => scrollByDirection("right")} />
+            <span aria-hidden="true" className="h-16 w-16" />
+            <DirectionButton icon={ArrowDown} label="أسفل" onClick={() => scrollByDirection("down")} />
+            <span aria-hidden="true" className="h-16 w-16" />
+            <span aria-hidden="true" className="h-16 w-16" />
+            <DirectionButton
+              icon={Hand}
+              label={dragging ? "إيقاف السحب والإفلات" : dragMode ? "إلغاء السحب" : "السحب والإفلات"}
+              onClick={toggleDragMode}
+              pressed={dragMode}
+              tone="amber"
+            />
+            <span aria-hidden="true" className="h-16 w-16" />
+          </div>
         </div>
       )}
 

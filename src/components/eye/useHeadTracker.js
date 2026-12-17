@@ -8,6 +8,7 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/was
 const FRAME_INTERVAL = 45;
 const REPORT_INTERVAL = 180;
 const BLINK_THRESHOLD = 0.72;
+const STARTUP_TIMEOUT_MS = 60_000;
 
 function filterOptions(level) {
   const smoothing = Math.min(1, Math.max(0, Number(level) || 0));
@@ -24,7 +25,11 @@ function cameraError(err) {
   if (err?.name === "NotReadableError") {
     return "الكاميرا مستخدمة في تطبيق آخر. أغلقه ثم أعد المحاولة.";
   }
-  return "تعذّر تشغيل الكاميرا أو تحميل نموذج تتبع الوجه. تحقّق من الاتصال ثم أعد المحاولة.";
+  return "تعذّر تشغيل الكاميرا. تأكد من إذن المتصفح وأن الكاميرا غير مستخدمة في تطبيق آخر.";
+}
+
+function modelError() {
+  return "تعذّر تحميل نموذج الوجه. تحقق من اتصال الإنترنت ثم أعد المحاولة.";
 }
 
 export function useHeadTracker({
@@ -58,6 +63,8 @@ export function useHeadTracker({
   sampleRef.current = onSample;
 
   const [status, setStatus] = useState("idle");
+  const [startupStage, setStartupStage] = useState("camera");
+  const [cameraReady, setCameraReady] = useState(false);
   const [error, setError] = useState(null);
   const [quality, setQuality] = useState(0);
   const [faceDetected, setFaceDetected] = useState(false);
@@ -66,6 +73,7 @@ export function useHeadTracker({
   const [headPosition, setHeadPosition] = useState({ x: 0.5, y: 0.5 });
   const [signalLost, setSignalLost] = useState(false);
   const [calibrated, setCalibrated] = useState(false);
+  const [startAttempt, setStartAttempt] = useState(0);
 
   const recenter = useCallback(() => {
     resetFilterRef.current?.();
@@ -75,10 +83,13 @@ export function useHeadTracker({
   const resetStats = useCallback(() => {
     statsRef.current = { frames: 0, faceFrames: 0 };
   }, []);
+  const retry = useCallback(() => setStartAttempt((attempt) => attempt + 1), []);
 
   useEffect(() => {
     if (!enabled) {
       setStatus("idle");
+      setStartupStage("camera");
+      setCameraReady(false);
       setError(null);
       setQuality(0);
       setFaceDetected(false);
@@ -93,6 +104,7 @@ export function useHeadTracker({
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setStatus("error");
+      setCameraReady(false);
       setError("هذا المتصفح لا يدعم الكاميرا. افتح التطبيق عبر اتصال آمن (https) في متصفح حديث.");
       return undefined;
     }
@@ -101,6 +113,8 @@ export function useHeadTracker({
     let raf = 0;
     let stream = null;
     let landmarker = null;
+    let startupTimer = null;
+    let currentStartupStage = "camera";
     const state = {
       lastFrameAt: 0,
       lastVideoTime: -1,
@@ -139,6 +153,34 @@ export function useHeadTracker({
       } else {
         setDirection("الوجه غير مكتشف");
       }
+    };
+
+    const stopMedia = () => {
+      if (landmarker) {
+        landmarker.close();
+        landmarker = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+      if (videoRef.current) videoRef.current.srcObject = null;
+    };
+
+    const beginStartupStage = (stage) => {
+      currentStartupStage = stage;
+      setStartupStage(stage);
+      clearTimeout(startupTimer);
+      startupTimer = setTimeout(() => {
+        if (cancelled) return;
+        cancelled = true;
+        setCameraReady(false);
+        setStatus("error");
+        setError(stage === "camera"
+          ? "لم يكتمل تشغيل الكاميرا خلال دقيقة. اسمح باستخدامها ثم أعد المحاولة."
+          : "استغرق تحميل نموذج الوجه أكثر من دقيقة. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+        stopMedia();
+      }, STARTUP_TIMEOUT_MS);
     };
 
     const loop = (now) => {
@@ -258,9 +300,11 @@ export function useHeadTracker({
 
     const start = async () => {
       setStatus("starting");
+      setCameraReady(false);
       setError(null);
       setFaceDetected(false);
       setQuality(0);
+      beginStartupStage("camera");
       try {
         const videoConstraints = {
           ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "user" } }),
@@ -270,16 +314,24 @@ export function useHeadTracker({
         };
         stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
+          stopMedia();
           return;
         }
         const video = videoRef.current;
         if (!video) throw new Error("تعذّر العثور على عنصر الكاميرا.");
         video.srcObject = stream;
         await video.play();
+        if (cancelled) {
+          stopMedia();
+          return;
+        }
+        setCameraReady(true);
+        beginStartupStage("model");
 
         const { FilesetResolver, FaceLandmarker } = await import("@mediapipe/tasks-vision");
+        if (cancelled) return;
         const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+        if (cancelled) return;
         landmarker = await FaceLandmarker.createFromOptions(vision, {
           baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
           runningMode: "VIDEO",
@@ -290,20 +342,22 @@ export function useHeadTracker({
           outputFaceBlendshapes: true,
         });
         if (cancelled) {
-          landmarker.close();
-          stream.getTracks().forEach((track) => track.stop());
+          stopMedia();
           return;
         }
+        clearTimeout(startupTimer);
+        setStartupStage("ready");
         setStatus("live");
         raf = requestAnimationFrame(loop);
       } catch (err) {
         if (cancelled) return;
+        clearTimeout(startupTimer);
+        setCameraReady(false);
         setStatus("error");
-        setError(err?.message?.includes("تعذّر العثور")
-          ? err.message
-          : cameraError(err));
-        if (stream) stream.getTracks().forEach((track) => track.stop());
-        if (videoRef.current) videoRef.current.srcObject = null;
+        setError(currentStartupStage === "model" ? modelError() : (
+          err?.message?.includes("تعذّر العثور") ? err.message : cameraError(err)
+        ));
+        stopMedia();
       }
     };
 
@@ -311,13 +365,11 @@ export function useHeadTracker({
 
     return () => {
       cancelled = true;
+      clearTimeout(startupTimer);
       cancelAnimationFrame(raf);
-      landmarker?.close();
-      if (stream) stream.getTracks().forEach((track) => track.stop());
-      const video = videoRef.current;
-      if (video) video.srcObject = null;
+      stopMedia();
     };
-  }, [deviceId, enabled]);
+  }, [deviceId, enabled, startAttempt]);
 
   return {
     videoRef,
@@ -325,6 +377,8 @@ export function useHeadTracker({
     landmarksRef,
     statsRef,
     status,
+    startupStage,
+    cameraReady,
     error,
     quality,
     faceDetected,
@@ -335,5 +389,6 @@ export function useHeadTracker({
     calibrated,
     recenter,
     resetStats,
+    retry,
   };
 }

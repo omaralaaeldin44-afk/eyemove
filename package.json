@@ -8,7 +8,7 @@
     "build": "vite build",
     "db:migrate": "node scripts/migrate.js",
     "lint": "eslint . --quiet",
-    "test": "node --test src/lib/headTracking.test.js src/lib/gameQuestionBank.test.js src/lib/migrations.test.js src/lib/user-records.test.js",
+    "test": "node --test src/lib/headTracking.test.js src/lib/headCalibration.test.js src/lib/gameQuestionBank.test.js src/lib/migrations.test.js src/lib/user-records.test.js",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview"
   },

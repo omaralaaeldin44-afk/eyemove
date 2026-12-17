@@ -149,24 +149,30 @@ function CalibrationPage() {
           <TrackerStage
             videoRef={tracker.videoRef}
             pointRef={null}
-            active={tracker.status === "live"}
+            active={tracker.cameraReady}
             fit="contain"
             className="aspect-[4/3] w-full"
           >
-            <CalibrationTarget
-              point={point}
-              progress={calibration.progress[calibration.index]}
-              done={calibration.complete}
-            />
+            {tracker.status === "live" && tracker.faceDetected && (
+              <CalibrationTarget
+                point={point}
+                progress={calibration.progress[calibration.index]}
+                done={calibration.complete}
+              />
+            )}
             <span className="absolute inset-x-3 top-3 flex items-center justify-between rounded-full bg-[#062a2a]/80 px-3 py-1.5 text-[0.7rem] font-medium text-[#bff3e8]">
               <span>
-                {tracker.status !== "live"
-                  ? "جارٍ تشغيل الكاميرا ونموذج الوجه..."
+                {tracker.status === "starting"
+                  ? tracker.startupStage === "model"
+                    ? "الكاميرا تعمل — جارٍ تحميل نموذج الوجه..."
+                    : "جارٍ تشغيل الكاميرا — اسمح باستخدامها..."
+                  : tracker.status === "error"
+                    ? "تعذّر التشغيل — راجع رسالة الخطأ"
                   : tracker.faceDetected
                     ? `اكتُشف الوجه — ${tracker.landmarksCount} نقطة`
-                    : "الكاميرا تعمل — نبحث عن الوجه"}
+                    : "النموذج جاهز — نبحث عن الوجه"}
               </span>
-              <span>{calibration.percent}%</span>
+              {calibration.frames > 0 && <span>{calibration.percent}%</span>}
             </span>
           </TrackerStage>
 
@@ -184,22 +190,32 @@ function CalibrationPage() {
                   : `حرّك رأسك ${point?.label} ثم اثبته`}
             </p>
             <p className="mt-1.5 text-[0.8rem] leading-relaxed text-muted-foreground">
-              {calibration.message || (calibration.phase === "center"
-                ? "ننتظر اكتشاف الوجه وثباته لتسجيل نقطة المنتصف."
-                : calibration.phase === "settle"
-                  ? "رصدنا الحركة المطلوبة. ابقَ ثابتًا لحظة حتى نحفظ القياس."
-                  : "حرّك رأسك ببطء حتى يتقدم المؤشر، ثم اثبته؛ لا تنتقل النقطة قبل نجاح القياس.")}
+              {tracker.status === "starting"
+                ? tracker.startupStage === "model"
+                  ? "نحمّل نموذج الوجه بالكامل قبل تسجيل أي نقطة."
+                  : "اسمح باستخدام الكاميرا؛ ستبدأ المعايرة بعد جاهزية النموذج."
+                : tracker.status === "error"
+                  ? "أصلح السبب الموضح ثم اختر إعادة المحاولة."
+                  : !tracker.faceDetected
+                    ? "لم يرصد النموذج وجهًا واضحًا بعد."
+                    : calibration.message || (calibration.phase === "center"
+                      ? "ننتظر ثبات الوجه لاختيار نقطة المنتصف."
+                      : calibration.phase === "settle"
+                        ? "رصدنا الحركة المطلوبة. ابقَ ثابتًا لحظة حتى نحفظ القياس."
+                        : "حرّك رأسك ببطء حتى يتقدم المؤشر، ثم اثبته؛ لا تنتقل النقطة قبل نجاح القياس.")}
             </p>
           </div>
 
-          <CalibrationProgress
-            percent={calibration.percent}
-            progress={calibration.progress}
-            index={calibration.index}
-            frames={calibration.frames}
-            phase={calibration.phase}
-            message={calibration.message}
-          />
+          {tracker.status === "live" && (tracker.faceDetected || calibration.frames > 0) && (
+            <CalibrationProgress
+              percent={calibration.percent}
+              progress={calibration.progress}
+              index={calibration.index}
+              frames={calibration.frames}
+              phase={calibration.phase}
+              message={calibration.message}
+            />
+          )}
 
           {tracker.error && (
             <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -208,8 +224,18 @@ function CalibrationPage() {
           )}
           {tracker.status === "live" && !tracker.faceDetected && (
             <p role="status" className="rounded-2xl bg-secondary/70 px-4 py-3 text-[0.8rem] leading-relaxed text-secondary-foreground">
-              لم نكتشف وجهًا بعد. حسّن الإضاءة، وانظر نحو الكاميرا، وتأكد من عدم حجب العينين أو الأنف.
+              لم يكتشف النموذج نقاط الوجه. حسّن الإضاءة الأمامية، واجعل وجهك كاملًا داخل الإطار وعلى مسافة مناسبة، وتأكد من ظهور العينين والأنف دون حجب.
             </p>
+          )}
+          {tracker.status === "error" && (
+            <button
+              type="button"
+              onClick={tracker.retry}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[1.3rem] border border-border bg-card px-5 py-3.5 text-sm font-semibold text-foreground"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              إعادة محاولة الكاميرا والنموذج
+            </button>
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">

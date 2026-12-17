@@ -419,7 +419,7 @@ export function EyeControlProvider({ children }) {
         aria-hidden="true"
         className="pointer-events-none fixed left-0 top-0 z-[70] h-0 w-0 opacity-0 transition-opacity duration-300"
       >
-        <div className="absolute -left-7 -top-7 h-14 w-14 rounded-full border-2 border-primary/60 bg-primary/10 shadow-[0_0_0_6px_rgba(94,234,212,0.18)] backdrop-blur-[1px]">
+        <div className="absolute -left-4 -top-4 h-8 w-8 rounded-full border-2 border-primary/60 bg-primary/10 shadow-[0_0_0_3px_rgba(94,234,212,0.18)] backdrop-blur-[1px] sm:-left-7 sm:-top-7 sm:h-14 sm:w-14 sm:shadow-[0_0_0_6px_rgba(94,234,212,0.18)]">
           <svg viewBox="0 0 48 48" className="h-full w-full -rotate-90">
             <circle
               ref={ringEl}

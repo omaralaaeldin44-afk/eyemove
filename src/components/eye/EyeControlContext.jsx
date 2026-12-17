@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Move } from "lucide-react";
 import { useHeadTracker } from "@/components/eye/useHeadTracker";
 import { useProfile } from "@/lib/useProfile";
 import { isCalibrated } from "@/lib/eyeCalibration";
@@ -26,6 +27,10 @@ const TARGET_SELECTOR = [
   "[role='switch']:not([aria-disabled='true'])",
   "[role='tab']:not([aria-disabled='true'])",
   "[contenteditable='true']",
+  "[draggable='true']",
+  "[data-rfd-drag-handle-draggable-id]",
+  "[data-rfd-draggable-id]",
+  "[data-eye-drag-toggle]",
   "[data-dwell]",
 ].join(", ");
 // هامش داخل حدود الزر: التثبيت يُلغى عند الاقتراب من الحافة لمنع الضغط بالخطأ.
@@ -44,13 +49,25 @@ export function EyeControlProvider({ children }) {
   const [active, setActive] = useState(false);
   const [flash, setFlash] = useState(0);
   const [calibrated, setCalibrated] = useState(false);
+  const [scrollMode, setScrollMode] = useState(false);
+  const [dragMode, setDragMode] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const cursorEl = useRef(null);
   const ringEl = useRef(null);
-  const engineRef = useRef({ el: null, elapsed: 0, cooldown: 0, consumed: null, px: 0, py: 0 });
+  const engineRef = useRef({ el: null, elapsed: 0, cooldown: 0, consumed: null, px: 0, py: 0, lastTickAt: 0 });
   const blinkRef = useRef(null);
+  const dragRef = useRef(false);
   const enable = useCallback(() => setActive(true), []);
-  const disable = useCallback(() => setActive(false), []);
-  const toggle = useCallback(() => setActive((v) => !v), []);
+  const disable = useCallback(() => {
+    setActive(false);
+    setScrollMode(false);
+    setDragMode(false);
+  }, []);
+  const toggle = useCallback(() => {
+    setActive((v) => !v);
+    setScrollMode(false);
+    setDragMode(false);
+  }, []);
 
   const tracker = useHeadTracker({
     enabled: active,
@@ -69,7 +86,72 @@ export function EyeControlProvider({ children }) {
     return el?.closest(TARGET_SELECTOR) ?? null;
   }, []);
 
+  const dispatchPointer = useCallback((type, target, x, y, buttons) => {
+    const element = target ?? document.elementFromPoint(x * window.innerWidth, y * window.innerHeight) ?? document;
+    const clientX = x * window.innerWidth;
+    const clientY = y * window.innerHeight;
+    element.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+      clientX,
+      clientY,
+      buttons,
+    }));
+    element.dispatchEvent(new MouseEvent(type.replace("pointer", "mouse"), {
+      bubbles: true,
+      cancelable: true,
+      clientX,
+      clientY,
+      buttons,
+    }));
+  }, []);
+
+  const endDrag = useCallback(() => {
+    if (dragRef.current) {
+      dispatchPointer("pointerup", null, pointRef.current.x, pointRef.current.y, 0);
+      dragRef.current = false;
+    }
+    setDragging(false);
+    setDragMode(false);
+  }, [dispatchPointer]);
+
+  const toggleDragMode = () => {
+    if (dragMode) {
+      endDrag();
+    } else {
+      setScrollMode(false);
+      setDragMode(true);
+    }
+  };
+
+  const toggleScrollMode = () => {
+    if (scrollMode) {
+      setScrollMode(false);
+    } else {
+      endDrag();
+      setScrollMode(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!active || !trackingReady) {
+      setScrollMode(false);
+      endDrag();
+    }
+  }, [active, endDrag, trackingReady]);
+
   blinkRef.current = () => {
+    if (scrollMode) {
+      setScrollMode(false);
+      return;
+    }
+    if (dragMode) {
+      endDrag();
+      return;
+    }
     if (!active || !trackingReady || !profile?.blink_click || !clickMethods.blink) return;
     const el = targetAt(pointRef.current.x, pointRef.current.y);
     if (!el) return;
@@ -105,8 +187,10 @@ export function EyeControlProvider({ children }) {
       const { x, y } = pointRef.current;
       const px = x * window.innerWidth;
       const py = y * window.innerHeight;
+      const deltaMs = engine.lastTickAt ? Math.min(60, ts - engine.lastTickAt) : 16;
+      engine.lastTickAt = ts;
       if (cursorEl.current) {
-        cursorEl.current.style.opacity = trackingReady ? "1" : "0";
+        cursorEl.current.style.opacity = trackingReady && !dragMode ? "1" : "0";
         cursorEl.current.style.transform = `translate3d(${px}px, ${py}px, 0)`;
       }
 
@@ -115,6 +199,26 @@ export function EyeControlProvider({ children }) {
         paintRing(0);
         engine.px = px;
         engine.py = py;
+        return;
+      }
+
+      if (scrollMode) {
+        clearTarget();
+        const offset = y - 0.5;
+        const intensity = Math.max(0, Math.abs(offset) - 0.08);
+        const velocity = Math.sign(offset) * intensity * 1800;
+        if (velocity) window.scrollBy({ top: velocity * deltaMs / 1000, behavior: "instant" });
+        engine.px = px;
+        engine.py = py;
+        paintRing(0);
+        return;
+      }
+
+      if (dragging && dragRef.current) {
+        dispatchPointer("pointermove", null, x, y, 1);
+        engine.px = px;
+        engine.py = py;
+        paintRing(0);
         return;
       }
 
@@ -137,7 +241,24 @@ export function EyeControlProvider({ children }) {
       engine.px = px;
       engine.py = py;
 
-      if (clickMethods.dwell && engine.el && inside && engine.consumed !== engine.el && ts > engine.cooldown) {
+      if (dragMode) {
+        const dragTarget = document.elementFromPoint(px, py)?.closest(
+          "[draggable='true'], [data-rfd-drag-handle-draggable-id], [data-rfd-draggable-id]",
+        );
+        if (clickMethods.dwell && dragTarget && inside && engine.consumed !== dragTarget && ts > engine.cooldown) {
+          engine.elapsed = moved < STILL_SPEED ? engine.elapsed + deltaMs : Math.max(0, engine.elapsed - deltaMs / 2);
+          if (engine.elapsed >= dwellMs) {
+            engine.elapsed = 0;
+            engine.cooldown = ts + 900;
+            engine.consumed = dragTarget;
+            dragRef.current = true;
+            setDragging(true);
+            dispatchPointer("pointerdown", dragTarget, x, y, 1);
+          }
+        } else {
+          engine.elapsed = 0;
+        }
+      } else if (clickMethods.dwell && engine.el && inside && engine.consumed !== engine.el && ts > engine.cooldown) {
         // العد يتقدم فقط أثناء ثبات المؤشر، ويتقهقر عند الاهتزاز
         engine.elapsed = moved < STILL_SPEED ? engine.elapsed + 16 : Math.max(0, engine.elapsed - 8);
         if (engine.elapsed >= dwellMs) {
@@ -159,7 +280,7 @@ export function EyeControlProvider({ children }) {
       clearTarget();
       paintRing(0);
     };
-  }, [active, dwellMs, status, trackingReady, targetAt, clickMethods.dwell]);
+  }, [active, dragMode, dragging, dispatchPointer, dwellMs, scrollMode, status, trackingReady, targetAt, clickMethods.dwell]);
 
   const value = {
     active,
@@ -179,6 +300,10 @@ export function EyeControlProvider({ children }) {
     pointRef,
     landmarksRef: tracker.landmarksRef,
     calibrated,
+    scrollMode,
+    toggleScrollMode: toggleScrollMode,
+    dragging: dragMode,
+    toggleDragMode,
     videoRef,
     flash,
     profile,
@@ -187,6 +312,64 @@ export function EyeControlProvider({ children }) {
   return (
     <EyeControlContext.Provider value={value}>
       {children}
+
+      {active && (
+        <div className="pointer-events-auto fixed bottom-24 start-3 z-[68] flex w-[min(15.625rem,calc(100vw-1.5rem))] flex-col gap-2 sm:bottom-6 sm:start-6">
+          <button
+            type="button"
+            aria-pressed={scrollMode}
+            aria-label={scrollMode ? "إيقاف تمرير الشاشة بالرأس" : "تشغيل تمرير الشاشة بالرأس"}
+            onClick={toggleScrollMode}
+            className={cn(
+              "flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border px-4 py-3 text-start text-xs font-semibold shadow-lg backdrop-blur-md transition-colors",
+              scrollMode
+                ? "border-primary/60 bg-primary text-primary-foreground"
+                : "border-primary/30 bg-[#0c2b2b]/95 text-[#eafaf7] hover:border-primary/60",
+            )}
+          >
+            <Move className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>{scrollMode ? "تمرير بالرأس نشط — ارمش للإيقاف" : "تشغيل تمرير الشاشة بالرأس"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.scrollBy({ top: -Math.round(window.innerHeight * 0.6), behavior: "smooth" })}
+            className="flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border border-primary/30 bg-[#0c2b2b]/95 px-4 py-3 text-start text-xs font-semibold text-[#eafaf7] shadow-[0_0_24px_rgba(94,234,212,0.12)] backdrop-blur-md transition-colors hover:border-primary/60 hover:bg-[#123b3b]"
+          >
+            <ArrowUp className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span>تمرير لأعلى</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.scrollBy({ top: Math.round(window.innerHeight * 0.6), behavior: "smooth" })}
+            className="flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border border-primary/30 bg-[#0c2b2b]/95 px-4 py-3 text-start text-xs font-semibold text-[#eafaf7] shadow-[0_0_24px_rgba(94,234,212,0.12)] backdrop-blur-md transition-colors hover:border-primary/60 hover:bg-[#123b3b]"
+          >
+            <ArrowDown className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span>تمرير لأسفل</span>
+          </button>
+          <button
+            type="button"
+            data-eye-drag-toggle
+            aria-pressed={dragMode}
+            aria-label={dragging ? "إيقاف السحب والإفلات" : dragMode ? "إلغاء وضع السحب" : "بدء السحب والإفلات"}
+            onClick={toggleDragMode}
+            className={cn(
+              "flex min-h-16 w-full items-center justify-start gap-3 rounded-2xl border px-4 py-3 text-start text-xs font-semibold shadow-lg backdrop-blur-md transition-colors",
+              dragMode
+                ? "border-amber-300/50 bg-amber-950/95 text-amber-100"
+                : "border-primary/30 bg-[#0c2b2b]/95 text-[#eafaf7] hover:border-primary/60",
+            )}
+          >
+            <Move className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              {dragging
+                ? "السحب نشط — ارمش للإفلات"
+                : dragMode
+                  ? "انظر إلى العنصر لبدء سحبه"
+                  : "بدء السحب والإفلات"}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* مؤشر العين */}
       <div

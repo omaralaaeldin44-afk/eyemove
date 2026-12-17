@@ -61,7 +61,7 @@ function DirectionButton({ icon: Icon, label, onClick, pressed, tone = "primary"
       title={label}
       onClick={onClick}
       className={cn(
-        "grid h-16 w-16 place-items-center rounded-2xl border text-[#5eead4] shadow-lg backdrop-blur-md transition active:scale-95",
+        "grid h-9 w-9 place-items-center rounded-xl border text-[#5eead4] shadow-lg backdrop-blur-md transition active:scale-95 sm:h-16 sm:w-16 sm:rounded-2xl",
         pressed && tone === "primary"
           ? "border-primary/60 bg-primary text-primary-foreground"
           : pressed && tone === "amber"
@@ -69,7 +69,7 @@ function DirectionButton({ icon: Icon, label, onClick, pressed, tone = "primary"
             : "border-primary/30 bg-[#0c2b2b]/95 hover:border-primary/70 hover:bg-[#123b3b]",
       )}
     >
-      <Icon className="h-8 w-8" aria-hidden="true" />
+      <Icon className="h-5 w-5 sm:h-8 sm:w-8" aria-hidden="true" />
     </button>
   );
 }
@@ -383,12 +383,12 @@ export function EyeControlProvider({ children }) {
         <div
           role="group"
           aria-label="اتجاهات الشاشة"
-          className="pointer-events-auto fixed bottom-24 start-3 z-[68] rounded-3xl border border-primary/20 bg-[#071b25]/75 p-2 shadow-2xl backdrop-blur-md sm:bottom-6 sm:start-6"
+          className="pointer-events-auto fixed bottom-auto top-1/2 start-2 z-[68] -translate-y-1/2 rounded-2xl border border-primary/20 bg-[#071b25]/85 p-1 shadow-xl backdrop-blur-md sm:bottom-6 sm:top-auto sm:start-6 sm:translate-y-0 sm:rounded-3xl sm:p-2"
         >
-          <div dir="ltr" className="grid grid-cols-3 gap-2">
-            <span aria-hidden="true" className="h-16 w-16" />
+          <div dir="ltr" className="grid grid-cols-3 gap-1 sm:gap-2">
+            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
             <DirectionButton icon={ArrowUp} label="أعلى" onClick={() => scrollByDirection("up")} />
-            <span aria-hidden="true" className="h-16 w-16" />
+            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
             <DirectionButton icon={ArrowLeft} label="يسار" onClick={() => scrollByDirection("left")} />
             <DirectionButton
               icon={Move}
@@ -397,10 +397,10 @@ export function EyeControlProvider({ children }) {
               pressed={scrollMode}
             />
             <DirectionButton icon={ArrowRight} label="يمين" onClick={() => scrollByDirection("right")} />
-            <span aria-hidden="true" className="h-16 w-16" />
+            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
             <DirectionButton icon={ArrowDown} label="أسفل" onClick={() => scrollByDirection("down")} />
-            <span aria-hidden="true" className="h-16 w-16" />
-            <span aria-hidden="true" className="h-16 w-16" />
+            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
+            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
             <DirectionButton
               icon={Hand}
               label={dragging ? "إيقاف السحب والإفلات" : dragMode ? "إلغاء السحب" : "السحب والإفلات"}
@@ -408,7 +408,7 @@ export function EyeControlProvider({ children }) {
               pressed={dragMode}
               tone="amber"
             />
-            <span aria-hidden="true" className="h-16 w-16" />
+            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
           </div>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Hand, Move } from "lucide-react";
+import { ArrowDown, ArrowUp, Hand, Move } from "lucide-react";
 import { useHeadTracker } from "@/components/eye/useHeadTracker";
 import { useProfile } from "@/lib/useProfile";
 import { isCalibrated } from "@/lib/eyeCalibration";
@@ -61,7 +61,7 @@ function DirectionButton({ icon: Icon, label, onClick, pressed, tone = "primary"
       title={label}
       onClick={onClick}
       className={cn(
-        "grid h-9 w-9 place-items-center rounded-xl border text-[#5eead4] shadow-lg backdrop-blur-md transition active:scale-95 sm:h-16 sm:w-16 sm:rounded-2xl",
+        "grid h-7 w-7 place-items-center rounded-lg border text-[#5eead4] shadow-lg backdrop-blur-md transition active:scale-95 sm:h-16 sm:w-16 sm:rounded-2xl",
         pressed && tone === "primary"
           ? "border-primary/60 bg-primary text-primary-foreground"
           : pressed && tone === "amber"
@@ -69,7 +69,7 @@ function DirectionButton({ icon: Icon, label, onClick, pressed, tone = "primary"
             : "border-primary/30 bg-[#0c2b2b]/95 hover:border-primary/70 hover:bg-[#123b3b]",
       )}
     >
-      <Icon className="h-5 w-5 sm:h-8 sm:w-8" aria-hidden="true" />
+      <Icon className="h-4 w-4 sm:h-8 sm:w-8" aria-hidden="true" />
     </button>
   );
 }
@@ -383,24 +383,24 @@ export function EyeControlProvider({ children }) {
         <div
           role="group"
           aria-label="اتجاهات الشاشة"
-          className="pointer-events-auto fixed bottom-auto top-1/2 start-2 z-[68] -translate-y-1/2 rounded-2xl border border-primary/20 bg-[#071b25]/85 p-1 shadow-xl backdrop-blur-md sm:bottom-6 sm:top-auto sm:start-6 sm:translate-y-0 sm:rounded-3xl sm:p-2"
+          className="pointer-events-auto fixed bottom-auto top-1/2 right-1 z-[68] -translate-y-1/2 rounded-xl border border-primary/20 bg-[#071b25]/85 p-1 shadow-xl backdrop-blur-md sm:bottom-6 sm:left-6 sm:right-auto sm:top-auto sm:translate-y-0 sm:rounded-3xl sm:p-2"
         >
-          <div dir="ltr" className="grid grid-cols-3 gap-1 sm:gap-2">
-            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
+          <div dir="ltr" className="grid grid-cols-1 gap-0.5 sm:grid-cols-3 sm:gap-2">
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
             <DirectionButton icon={ArrowUp} label="أعلى" onClick={() => scrollByDirection("up")} />
-            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
-            <DirectionButton icon={ArrowLeft} label="يسار" onClick={() => scrollByDirection("left")} />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
             <DirectionButton
               icon={Move}
               label="تحكم شامل بالاتجاهات"
               onClick={toggleScrollMode}
               pressed={scrollMode}
             />
-            <DirectionButton icon={ArrowRight} label="يمين" onClick={() => scrollByDirection("right")} />
-            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
             <DirectionButton icon={ArrowDown} label="أسفل" onClick={() => scrollByDirection("down")} />
-            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
-            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
             <DirectionButton
               icon={Hand}
               label={dragging ? "إيقاف السحب والإفلات" : dragMode ? "إلغاء السحب" : "السحب والإفلات"}
@@ -408,7 +408,7 @@ export function EyeControlProvider({ children }) {
               pressed={dragMode}
               tone="amber"
             />
-            <span aria-hidden="true" className="h-9 w-9 sm:h-16 sm:w-16" />
+            <span aria-hidden="true" className="hidden h-16 w-16 sm:block" />
           </div>
         </div>
       )}
